@@ -6,7 +6,7 @@ const HOOKABLE = new Set(['expression_statement', 'local_variable_declaration', 
   'try_with_resources_statement', 'switch_expression', 'switch_statement', 'assert_statement']);
 const IMPORTS = 'import java.util.*;import java.util.function.*;import java.util.stream.*;';
 
-async function analyzeJava(src, wantInstrument) {
+async function analyzeJava(src, wantInstrument, entryName) {
   const parser = await getParser('java');
   const root = parser.parse(src).rootNode;
   const functions = []; const edits = []; let seq = 0;
@@ -107,8 +107,10 @@ async function analyzeJava(src, wantInstrument) {
     const mods = m.namedChildren.find(c => c.type === 'modifiers');
     const params = parseParams(m);
     const f = { name, cls, params, access: accessOf(mods), ret: typeNode ? typeNode.text : '', line: m.startPosition.row + 1, isStatic: !!mods && /\bstatic\b/.test(mods.text), isAbstract: !body };
-    if (name !== 'main' || params.length !== 1) functions.push(f);
-    if (!wantInstrument || !body || (name === 'main' && params.length === 1)) return;
+    const isMain = name === 'main' && params.length === 1 && f.isStatic;
+    if (isMain) f.program = true;                      // a whole program: runs with the Input box as System.in
+    functions.push(f);
+    if (!wantInstrument || !body || (isMain && entryName !== 'main')) return;
     const pn = params.filter(p => p.name).map(p => p.name);
     const nParams = pn.length;
     // the object's fields are shown too (they are the state of a design problem); static methods only see static fields
@@ -265,6 +267,31 @@ ${lt}${methods.join('\n')}
 `;
 }
 
+// Whole programs that read System.in: the Input box is their keyboard, the printed output is the result.
+function buildProgramDriver(entry, a) {
+  return `import java.util.*;
+public class DsaMain {
+  public static void main(String[] argv) throws Exception {
+    Trace.drive(argv, (jargs) -> {
+      final String input = jargs.size() > 0 && jargs.get(0) != null ? String.valueOf(jargs.get(0)) : "";
+      return new Trace.Prepared() {
+        public Object call() throws Throwable {
+          java.io.InputStream oldIn = System.in; java.io.PrintStream oldOut = System.out;
+          java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+          System.setIn(new java.io.ByteArrayInputStream(input.getBytes("UTF-8")));
+          System.setOut(new java.io.PrintStream(bos, true, "UTF-8"));
+          try { ${entry.cls}.main(new String[0]); } finally { System.out.flush(); System.setIn(oldIn); System.setOut(oldOut); }
+          String out = bos.toString("UTF-8"); System.out.print(out); System.out.flush();
+          return out;
+        }
+        public Object[] args() { return new Object[]{}; }
+      };
+    });
+  }
+}
+`;
+}
+
 // Class-design problems: [ops, args] in, list of return values out (see the C++ driver).
 function buildDesignDriver(info, a) {
   const { conv, methods } = makeConv();
@@ -317,11 +344,11 @@ ${a.usesList || a.usesTree ? '' : lt}${methods.join('\n')}
 }
 
 async function buildJava(src, entryName, instrument) {
-  const a = await analyzeJava(src, instrument);
+  const a = await analyzeJava(src, instrument, entryName);
   const entry = a.functions.find(f => f.name === entryName && !f.isAbstract);
   const design = !entry && a.classes[entryName] ? a.classes[entryName] : null;
   if (!entry && !design) throw new Error(`Method "${entryName}" was not found in your Java code.`);
-  const driver = design ? buildDesignDriver(design, a) : buildDriver(entry, a);
+  const driver = design ? buildDesignDriver(design, a) : entry.program ? buildProgramDriver(entry, a) : buildDriver(entry, a);
   const userFile = (a.publicClass || 'UserCode') + '.java';
   return { userFile, user: IMPORTS + a.code, driver, entry: entry || { name: entryName, design: true }, functions: a.functions, indexMap: a.indexMap };
 }

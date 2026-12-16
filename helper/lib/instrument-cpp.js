@@ -40,6 +40,7 @@ async function analyzeCpp(src, wantInstrument, entryName) {
   const ins = (pos, text) => edits.push({ pos, text, seq: seq++ });
   const scopes = [];
   let curRet = '';
+  let hasMain = false;
   let usesList = /\bListNode\b/.test(src), usesTree = /\bTreeNode\b/.test(src);
   let definesList = false, definesTree = false;
 
@@ -147,7 +148,7 @@ async function analyzeCpp(src, wantInstrument, entryName) {
       if (classes[cls]) classes[cls].ctors.push({ params: parseParams(d), access: access || 'public' });
       return;
     }
-    if (SKIP_NAMES.has(name)) return;
+    if (SKIP_NAMES.has(name)) { hasMain = true; if (entryName !== 'main') return; }
     const body = fn.childForFieldName('body');
     if (!body || body.type !== 'compound_statement') return;
     const ctor = fn.namedChildren.some(c => c.type === 'field_initializer_list');
@@ -232,7 +233,7 @@ async function analyzeCpp(src, wantInstrument, entryName) {
 
   const hasError = root.hasError;
   const code = wantInstrument ? applyEdits(src, edits) : src;
-  return { code, functions, classes, indexMap, usesList, usesTree, definesList, definesTree, hasError };
+  return { code, functions, classes, hasMain, indexMap, usesList, usesTree, definesList, definesTree, hasError };
 }
 
 function pickEntry(functions, entryName) {
@@ -321,6 +322,33 @@ int main(int argc, char** argv) { return dsa::drive(argc, argv, dsa_run, dsa_tim
 `;
 }
 
+// Whole programs that read the keyboard (cin / scanf / getline): the Input box is the program's stdin, its output is the result.
+function buildProgramDriver(entry) {
+  const call = entry.params.length ? '__dsa_user_main(1, av)' : '__dsa_user_main()';
+  return `
+#include <unistd.h>
+#include <fcntl.h>
+static void dsa_run(const std::vector<dsa::J>& args, bool ser, std::string& res, std::string& after) {
+  std::string input = args.empty() ? std::string() : args[0].s;
+  char tin[] = "/tmp/dsa-in-XXXXXX"; int fi = mkstemp(tin); if (fi >= 0) { if (write(fi, input.data(), input.size()) < 0) {} close(fi); }
+  if (!freopen(tin, "r", stdin)) throw std::runtime_error("could not prepare the program's input");
+  unlink(tin); std::cin.clear();
+  char tout[] = "/tmp/dsa-out-XXXXXX"; int fo = mkstemp(tout);
+  fflush(stdout); std::cout.flush(); int saved = dup(1); dup2(fo, 1); close(fo);
+  auto restore = [&]() { std::cout.flush(); fflush(stdout); dup2(saved, 1); close(saved); };
+  char* av[] = {(char*)"prog", nullptr}; (void)av;
+  try { ${call}; } catch (...) { restore(); unlink(tout); throw; }
+  restore();
+  std::string output; { FILE* f = fopen(tout, "rb"); if (f) { char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0 && output.size() < 200000) output.append(buf, n); fclose(f); } }
+  unlink(tout);
+  fwrite(output.data(), 1, output.size(), stdout); fflush(stdout);     // keep it in the program-output panel too
+  if (ser) { res.clear(); dsa::jstr(res, output, 100000); after = "null"; }
+}
+static double dsa_time(const std::vector<dsa::J>&) { return 0; }
+int main(int argc, char** argv) { return dsa::drive(argc, argv, dsa_run, dsa_time); }
+`;
+}
+
 function buildDriver(entry) {
   const ps = entry.params;
   const types = ps.map(p => p.type + '*'.repeat(p.ptr));
@@ -367,7 +395,7 @@ async function buildCpp(src, entryName, instrument) {
   let pre = '#include "dsa.h"\n#include <memory>\nusing namespace std;\n';
   if (a.usesList && !a.definesList) pre += LIST_DEF;
   if (a.usesTree && !a.definesTree) pre += TREE_DEF;
-  const full = pre + '#define main __dsa_user_main\n#line 1\n' + a.code + '\n#undef main\n#line 1000000\n' + listTreeHelpers(a) + (design ? buildDesignDriver(design, a.functions) : buildDriver(entry));
+  const full = pre + '#define main __dsa_user_main\n#line 1\n' + a.code + '\n#undef main\n#line 1000000\n' + listTreeHelpers(a) + (design ? buildDesignDriver(design, a.functions) : entry.name === 'main' ? buildProgramDriver(entry) : buildDriver(entry));
   return { source: full, entry: entry || { name: entryName, design: true }, functions: a.functions, indexMap: a.indexMap };
 }
 
@@ -376,7 +404,9 @@ async function listCpp(src) {
   // a class that is built and then driven by method calls can be chosen as the entry (LeetCode "design" problems)
   const designs = Object.values(a.classes).filter(c => !/^(ListNode|TreeNode)$/.test(c.name) && a.functions.some(f => f.cls === c.name && f.access === 'public'))
     .map(c => ({ name: c.name, cls: c.name, params: [], design: true, ret: '', line: 0 }));
-  return { functions: a.functions.concat(designs), indexMap: a.indexMap, hasError: a.hasError };
+  // a main() that reads input can be run as a whole program
+  const programs = a.hasMain ? [{ name: 'main', cls: null, params: [], program: true, ret: 'int', line: 0 }] : [];
+  return { functions: a.functions.concat(designs, programs), indexMap: a.indexMap, hasError: a.hasError };
 }
 
 module.exports = { buildCpp, listCpp };

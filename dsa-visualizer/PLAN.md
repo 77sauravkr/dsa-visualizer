@@ -56,7 +56,7 @@ parameters, linked-list / binary-tree / graph pictures chosen from the data, hos
 Next, in this order:
 1. DONE (C++ and Java, tests/design.test.js) Class-design problems (LRU Cache, MinStack, Trie): input is `["LRUCache","put","get"]` + `[[2],[1,1],[1]]`; the driver builds the
    object from the constructor signature and calls each method by name with arguments parsed from that method's own signature.
-2. Whole programs that read `cin` / `Scanner` (Coding Ninjas multi-test samples): run `main` with the input text as stdin, trace
+2. DONE (tests/program.test.js) Whole programs that read `cin` / `Scanner` (Coding Ninjas multi-test samples): run `main` with the input text as stdin, trace
    the statements inside it.
 3. Python: server-side `sys.settrace` tracer producing the same step format; add `python3` to the Dockerfile.
 4. Brute force vs optimal side by side: both runs on one scrubber, matching steps highlighted.

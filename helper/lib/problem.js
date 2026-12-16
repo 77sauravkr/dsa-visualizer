@@ -171,7 +171,7 @@ async function fromNinjas(slug, url) {
     source: 'ninjas', title: p.name, difficulty: p.difficulty ? p.difficulty[0] + p.difficulty.slice(1).toLowerCase() : '', url,
     statement: (htmlToText(p.description || '') + '\n\n' + sample).slice(0, 6000), entry: '', params: [], returns: '', examples,
     starter: { cpp: '', java: '' }, gen: '', topics: p.practice_topics || [],
-    note: 'Coding Ninjas samples are written as keyboard input (n, then the numbers). They are converted to your function\'s arguments when you press Visualize.'
+    note: 'Coding Ninjas samples are keyboard input (n, then the numbers). A program that reads them with cin / Scanner runs as a whole program; a function gets them converted to its arguments.'
   };
 }
 

@@ -52,8 +52,12 @@
     } catch (e) { /* not design input */ }
     return null;
   }
+  // a main() that reads the keyboard is a whole program: the Input box becomes its stdin
+  const READS_INPUT = /\b(cin|scanf|getline|gets|fgets|getchar|Scanner|BufferedReader|System\.in|readLine)\b/;
+  const isProgram = (sol, lang) => ((sol.meta[lang] || {}).functions || []).some(f => f.program) && READS_INPUT.test(sol.codes[lang] || '');
   // pick the function the user most likely wants to call: defined once, never called (not a helper / recursive)
   function pickEntry(fns, src) {
+    fns = fns.filter(f => f !== 'main');               // main is only chosen on purpose, as a whole program
     const uncalled = fns.filter(f => (src.match(new RegExp('\\b' + f + '\\s*\\(', 'g')) || []).length <= 1);
     return uncalled[0] || fns[0] || '';
   }
@@ -77,10 +81,13 @@
     const fns = sol.fns[lang] || [];
     const dc = designClass();                      // input is ["LRUCache","put",...] + [[2],[1,1],...]: drive that class
     if (dc && fns.includes(dc)) sol.entry[lang] = dc;
+    else if (isProgram(sol, lang)) sol.entry[lang] = 'main';
     else if (!fns.includes(sol.entry[lang])) sol.entry[lang] = (st.exampleEntry && fns.includes(st.exampleEntry)) ? st.exampleEntry : pickEntry(fns, code(sol));
     const sel = $('entrySel');
     sel.innerHTML = fns.map(f => `<option>${esc(f)}</option>`).join('') || '<option value="">—</option>';
     sel.value = sol.entry[lang] || '';
+    const prog = sol.entry[lang] === 'main' && isProgram(sol, lang);
+    $('argsHint').innerHTML = prog ? 'your program reads this as keyboard input (cin / Scanner), exactly as typed' : 'paste it any way: <code>nums = [2,7,11,15], target = 9</code> or one value per line';
     return msg;
   }
   function showErr(msg) { const e = $('codeErr'); if (msg) { e.textContent = msg; e.classList.remove('hidden'); } else e.classList.add('hidden'); }
@@ -150,7 +157,7 @@
   let probEx = [];
   function setExample(i) {
     const e = probEx[i]; if (!e) return;
-    $('args').value = e.stdin != null ? e.stdin : e.args.join('\n'); $('expected').value = e.stdin != null ? '' : (e.expected || '');
+    $('args').value = e.stdin != null ? e.stdin : e.args.join('\n'); $('expected').value = e.expected || '';
     stop(); st.runs = [null, null]; st.run = null; leaveView(true);
   }
   function renderProblem(p) {
@@ -185,7 +192,6 @@
       $('gen').value = p.gen || ''; $('sizes').value = p.gen ? '8, 16, 32, 64, 128, 256, 512' : '';
       leaveView(true); loadEditor(); renderTabs();
       await refreshEntry();
-      if (p.note) showErr(p.note);
     } catch (e) { showErr(e.message); }
     finally { btn.disabled = false; btn.textContent = 'Fetch'; }
   }
@@ -307,9 +313,12 @@
       const src = code(sol);
       let args;
       try {
-        const pa = parseArgs($('args').value);
         const fn = ((sol.meta[lang] || {}).functions || []).find(f => f.name === entry);
-        args = (pa.stdin ? orderByParams(pa.lits, fn) : pa.lits).map(lit);
+        if (fn && fn.program) args = [$('args').value.replace(/\r/g, '')];        // whole program: the text is its keyboard input, untouched
+        else {
+          const pa = parseArgs($('args').value);
+          args = (pa.stdin ? orderByParams(pa.lits, fn) : pa.lits).map(lit);
+        }
       } catch (e) { showErr('Could not read the input: ' + e.message); return; }
       btn.textContent = HOSTED && !DSAHelper.cfg.token ? 'Compiling… (new code takes ~20 s online)' : 'Compiling…';
       const result = await DSAHelper.run({ lang, code: src, entry, args, mode: 'trace', timeRaw: true });
@@ -360,6 +369,10 @@
       b.textContent = (r.error.limit ? '⏹ ' : '✖ ') + r.error.message + (st.idx === n - 1 ? '' : ' — jump to the last step to see where it stopped.');
     } else if (st.idx === n - 1) {
       if (r.truncated) { b.className = 'banner info'; b.innerHTML = `Animation covers the first ${n.toLocaleString()} steps. The full run took ${r.stats.steps.toLocaleString()} steps — counters below include all of them. Result: <code>${esc(fmt(r.result, true))}</code>`; }
+      else if (st.run && st.run.entry === 'main' && typeof r.result === 'string') {
+        const o = r.result.replace(/\s+$/, '');
+        b.className = 'banner ok'; b.innerHTML = `✔ Program finished — it printed <code>${esc(o.length > 120 ? o.slice(0, 119) + '…' : o.replace(/\n/g, ' ⏎ ') || '(nothing)')}</code>` + expectedNote(r);
+      }
       else { b.className = 'banner ok'; b.innerHTML = `✔ Returned <code>${esc(fmt(r.result, true))}</code>` + expectedNote(r); }
     } else b.className = 'banner hidden';
     if (st.idx === n - 1 && st.playing) stop();
@@ -379,8 +392,11 @@
     const t = $('expected').value.trim();
     if (!t) return '';
     try {
-      const exp = lit(t);
-      const ok = JSON.stringify(deser(r.result)) === JSON.stringify(exp);
+      const got = deser(r.result);
+      const flat = x => (typeof x === 'string' ? x : JSON.stringify(x)).replace(/[\[\]",]/g, ' ').trim().split(/\s+/).filter(Boolean).join(' ');
+      let exp; try { exp = lit(t); } catch (e) { exp = t; }
+      // same value, or the same tokens ("1 2 3" printed by a program vs [1,2,3] returned by a function)
+      const ok = JSON.stringify(got) === JSON.stringify(exp) || flat(got) === flat(t);
       return ok ? ' <span class="pill run">matches expected ✓</span>' : ` <span class="pill bad">expected ${esc(JSON.stringify(exp))} ✗</span>`;
     } catch (e) { return ''; }
   }

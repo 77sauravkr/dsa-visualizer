@@ -154,7 +154,7 @@ async function runPrepared(prep, o) {
 async function run(o) {
   const inst = await prepare(o.lang, o.code, o.entry, true);
   const res = await runPrepared(inst, { mode: o.mode || 'trace', maxTrace: o.maxTrace, maxOps: o.maxOps, argsJson: JSON.stringify(o.args), timeLimit: o.timeLimit });
-  if (o.timeRaw && !res.error && !PUBLIC) {   // hosted: skip the second (uninstrumented) compile, it doubles the wait
+  if (o.timeRaw && !res.error && !PUBLIC && o.entry !== 'main') {   // hosted: skip the second (uninstrumented) compile, it doubles the wait
     try {
       const raw = await prepare(o.lang, o.code, o.entry, false);
       const rr = await runPrepared(raw, { mode: 'count', argsJson: JSON.stringify(o.args), time: true, timeLimit: 8000 });

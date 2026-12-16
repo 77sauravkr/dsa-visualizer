@@ -529,6 +529,46 @@ public:
         map.put(key, value);
     }
 }` }
+  },
+  {
+    name: 'Maximum subarray — whole program that reads cin / Scanner', entry: 'main', program: true,
+    args: '9\n1 2 7 -4 3 2 -10 9 1', expected: '11',
+    gen: 'n => [n + "\\n" + Array.from({length: n}, (_, i) => (i * 7) % 13 - 6).join(" ")]', sizes: '8, 16, 32, 64, 128, 256, 512',
+    a: { label: 'Kadane (reads input)', js: '',
+      cpp: `#include <bits/stdc++.h>
+using namespace std;
+
+int main() {
+    int n;
+    cin >> n;
+    vector<int> a(n);
+    for (int i = 0; i < n; i++) cin >> a[i];
+
+    long long best = a[0], cur = 0;
+    for (int i = 0; i < n; i++) {
+        cur = max((long long)a[i], cur + a[i]);
+        best = max(best, cur);
+    }
+    cout << best << endl;
+    return 0;
+}`,
+      java: `import java.util.*;
+
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        int n = sc.nextInt();
+        int[] a = new int[n];
+        for (int i = 0; i < n; i++) a[i] = sc.nextInt();
+
+        long best = a[0], cur = 0;
+        for (int i = 0; i < n; i++) {
+            cur = Math.max(a[i], cur + a[i]);
+            best = Math.max(best, cur);
+        }
+        System.out.println(best);
+    }
+}` }
   }
 ];
 if (typeof module === 'object' && module.exports) module.exports = globalThis.DSA_EXAMPLES;

@@ -42,7 +42,7 @@ The extension asks for two permissions only: `storage` and access to `http://127
 
 ## Tests
 ```bash
-node --test tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js   # unit + 6 examples x 3 languages
+node --test tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js   # unit + 6 examples x 3 languages
 node tests/sheet/run.js                                                           # the Striver-sheet corpus
 node tests/sheet/run.js batch7 --no-probe                                          # one batch, no complexity probes
 ```
@@ -62,7 +62,8 @@ recursion/backtracking, stacks and sliding window, greedy, bits and math, DP, gr
 - Complexity comes from the **input generator** you give it (`n => [args…]`). A friendly generator hides the worst case.
 - Only the first 3,000 steps are animated; counters cover the whole run. Runaway code stops after ~3 million steps.
 - Class-design problems (LRU cache, MinStack, Trie) work: give the operation names on the first line and their arguments on the second, exactly as LeetCode does.
-  Not supported yet: whole programs that read `cin`; `switch` bodies and lambdas are not traced line by line; C++ parameter types limited to ints, floats, bool, char, string, `vector`, `pair`, sets, `ListNode*`, `TreeNode*`;
+  Whole programs that read the keyboard (`cin`, `scanf`, `getline`, `Scanner`, `BufferedReader`) also work: the Input box is their stdin and what they print is the result.
+  `switch` bodies and lambdas are not traced line by line; C++ parameter types limited to ints, floats, bool, char, string, `vector`, `pair`, sets, `ListNode*`, `TreeNode*`;
   Java parameter types to primitives, `String`, arrays, `List`, `Set`, `ListNode`, `TreeNode`.
 - Linked lists and trees render as ordered cells (level order for trees), not node-and-arrow diagrams.
 
