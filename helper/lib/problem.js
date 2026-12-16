@@ -131,12 +131,13 @@ async function fromLeetCode(slug, url) {
   };
 }
 
-async function fetchProblem(url) {
+async function fetchProblem(url, opts = {}) {
   let u;
   try { u = new URL(String(url).trim()); } catch (e) { throw new Error('That is not a valid link.'); }
   if (u.protocol !== 'https:') throw new Error('Only https:// links are supported.');
   const slug = leetSlug(u);
   if (slug) return fromLeetCode(slug, 'https://leetcode.com/problems/' + slug + '/');
+  if (opts.leetcodeOnly) throw new Error('The hosted runner reads LeetCode links only. For other sites, paste the input yourself.');
   const html = await getPage(u.href);
   const title = ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || u.hostname).replace(/\s+/g, ' ').trim();
   const text = htmlToText(html);

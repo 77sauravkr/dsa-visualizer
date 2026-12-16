@@ -7,21 +7,27 @@
   'use strict';
   const cfg = { url: '', token: '' };
   if (root.DSA_HELPER) Object.assign(cfg, root.DSA_HELPER);
+  else if (root.DSA_API_URL && !root.DSA_BRIDGE) cfg.url = root.DSA_API_URL;     // hosted runner: no token, the server checks Origin
+  const hosted = () => !root.DSA_HELPER && !!root.DSA_API_URL && cfg.url === root.DSA_API_URL && !cfg.token;
 
   async function call(path, body) {
     if (root.DSA_BRIDGE) return root.DSA_BRIDGE.helper(path, body, cfg);
-    const r = await fetch((cfg.url || '') + path, {
-      method: body ? 'POST' : 'GET',
-      headers: { 'content-type': 'application/json', 'x-dsa-token': cfg.token || '' },
-      body: body ? JSON.stringify(body) : undefined
-    });
+    let r;
+    try {
+      r = await fetch((cfg.url || '') + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'content-type': 'application/json', 'x-dsa-token': cfg.token || '' },
+        body: body ? JSON.stringify(body) : undefined,
+        signal: hosted() ? AbortSignal.timeout(100000) : undefined      // a sleeping free-tier server needs up to ~1 minute to wake
+      });
+    } catch (e) { throw new Error(hosted() ? 'The online runner did not answer (it may be waking up). Wait half a minute and try again.' : 'Could not reach the helper.'); }
     if (r.status === 401) throw Object.assign(new Error('The helper rejected the token. Paste the token printed by the helper (Settings).'), { auth: true });
-    if (!r.ok) throw new Error('Helper error ' + r.status);
+    if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch (e) { /* not json */ } throw new Error(m || 'Helper error ' + r.status); }
     return r.json();
   }
 
   root.DSAHelper = {
-    cfg,
+    cfg, hosted,
     configure(c) { Object.assign(cfg, c); },
     health: () => call('/health'),
     problem: url => call('/problem', { url }),

@@ -8,11 +8,14 @@ const { buildCpp, listCpp } = require('./instrument-cpp.js');
 const { buildJava, listJava } = require('./instrument-java.js');
 
 const NATIVE = path.join(__dirname, '../native');
-const CACHE = path.join(os.homedir(), '.dsa-helper', 'cache');
+// Hosted mode (DSA_PUBLIC=1): the service runs strangers' code, so children get a scrubbed environment and hard resource limits.
+const PUBLIC = process.env.DSA_PUBLIC === '1';
+const CACHE = process.env.DSA_CACHE || path.join(os.homedir(), '.dsa-helper', 'cache');
+const CHILD_ENV = PUBLIC ? { PATH: process.env.PATH, HOME: os.tmpdir(), LANG: 'C.UTF-8', TMPDIR: os.tmpdir() } : process.env;
 fs.mkdirSync(CACHE, { recursive: true });
 
 const sh = (cmd, args, opts = {}) => new Promise(resolve => {
-  const p = spawn(cmd, args, { cwd: opts.cwd, stdio: ['pipe', 'pipe', 'pipe'] });
+  const p = spawn(cmd, args, { cwd: opts.cwd, stdio: ['pipe', 'pipe', 'pipe'], env: CHILD_ENV });
   let out = '', err = '', killed = false;
   const timer = opts.timeout ? setTimeout(() => { killed = true; p.kill('SIGKILL'); }, opts.timeout) : null;
   p.stdout.on('data', d => { if (out.length < 200000) out += d; });
@@ -113,14 +116,18 @@ async function prepare(lang, code, entry, instrument) {
 }
 
 // ---- run
+// one `ulimit` per resource (dash accepts a single option per call); failures are ignored so an unsupported limit never blocks a run
+const ul = (flag, v) => `ulimit ${flag} ${v} 2>/dev/null; `;
+const LIMITS_CPP = ul('-v', 1200000) + ul('-t', 25) + ul('-u', 256) + ul('-f', 50000);
+const LIMITS_JAVA = ul('-t', 40) + ul('-u', 256) + ul('-f', 50000);
 let seq = 0;
 async function runPrepared(prep, o) {
   const out = path.join(os.tmpdir(), `dsa-out-${process.pid}-${++seq}.json`);
   const control = `${o.mode === 'trace' ? 1 : 0} ${o.maxTrace || 3000} ${o.maxOps || 3000000} ${o.timeLimit || 8000} ${o.time ? 1 : 0}\n${o.argsJson}\n`;
   const t0 = Date.now();
   let r;
-  if (prep.lang === 'cpp') r = await sh('/bin/sh', ['-c', 'ulimit -s 60000 2>/dev/null; exec "$0" "$1"', prep.bin, out], { stdin: control, timeout: (o.timeLimit || 8000) + 12000 });
-  else r = await sh('java', ['-Xss256m', '-XX:+UseSerialGC', '-XX:TieredStopAtLevel=4', '-cp', path.join(prep.dir, 'classes'), 'DsaMain', out], { stdin: control, timeout: (o.timeLimit || 8000) + 14000 });
+  if (prep.lang === 'cpp') r = await sh('/bin/sh', ['-c', (PUBLIC ? LIMITS_CPP : '') + 'ulimit -s 60000 2>/dev/null; exec "$0" "$1"', prep.bin, out], { stdin: control, timeout: (o.timeLimit || 8000) + 12000 });
+  else r = await sh('/bin/sh', ['-c', (PUBLIC ? LIMITS_JAVA : '') + 'exec java "$@"', 'java', '-Xss256m'].concat(PUBLIC ? ['-Xmx300m'] : []).concat(['-XX:+UseSerialGC', '-XX:TieredStopAtLevel=4', '-cp', path.join(prep.dir, 'classes'), 'DsaMain', out]), { stdin: control, timeout: (o.timeLimit || 8000) + 14000 });
   const ms = Date.now() - t0;
   let data = null;
   try { data = JSON.parse(fs.readFileSync(out, 'utf8')); } catch (e) { /* crashed */ }
@@ -196,4 +203,4 @@ function pruneCache(maxBytes = 300 * 1024 * 1024, maxAgeMs = 14 * 24 * 3600 * 10
   return removed;
 }
 
-module.exports = { run, probe, analyze, tools, prepare, runPrepared, pruneCache };
+module.exports = { PUBLIC, CACHE, run, probe, analyze, tools, prepare, runPrepared, pruneCache };

@@ -8,7 +8,10 @@
   const { fmt } = window.DSAFmt;
   const PH_HTML = document.getElementById('placeholder').innerHTML;   // first-run guide, restored when no run is shown
   const lit = t => new Function('list', 'tree', 'return (' + t + ')')(a => a, a => a);   // list([..]) / tree([..]) are sent to the helper as plain arrays
-  const HELPER_MSG = 'C++ and Java are compiled by a small helper on your computer, and it is not connected. In a terminal, run  node helper/server.js  and open the address it prints (or paste its token under Saved & settings).';
+  const HOSTED = !!window.DSA_API_URL && !window.DSA_HELPER && !window.DSA_BRIDGE;
+  const helperMsg = () => HOSTED && !(DSAHelper.cfg.token)
+    ? 'The online runner is not answering yet. It sleeps when idle and needs up to a minute to wake: wait a little and press the button again.'
+    : 'C++ and Java are compiled by a small helper on your computer, and it is not connected. In a terminal, run  node helper/server.js  and open the address it prints (or paste its token under Saved & settings).';
   const blankSol = (label, codes) => ({ label, codes, entry: {}, fns: {}, meta: {} });
 
   const TEMPLATE_B = {
@@ -88,7 +91,7 @@
     if (l === st.lang) return;
     stop(); st.lang = l; leaveView(true); st.probe = [null, null]; $('probeOut').classList.add('hidden');
     renderLangs(); loadEditor();
-    if (!st.helperOk) showErr(HELPER_MSG);
+    if (!st.helperOk) showErr(helperMsg());
     await refreshEntry();
   }
   function loadEditor() {
@@ -154,7 +157,7 @@
   async function fetchProblem(ev) {
     ev.preventDefault();
     const url = $('probUrl').value.trim(); if (!url) return;
-    if (!st.helperOk) { showErr(HELPER_MSG); return; }
+    if (!st.helperOk) { showErr(helperMsg()); return; }
     const btn = $('probFetch'); btn.disabled = true; btn.textContent = 'Fetching…';
     try {
       const p = await DSAHelper.problem(url);
@@ -238,13 +241,39 @@
   $('editBtn').onclick = () => leaveView(true);
 
   // ---------------- run + playback ----------------
-  const argTexts = () => $('args').value.split('\n').map(s => s.trim()).filter(Boolean);
+  // Accepts every way people write test input: one value per line, "nums = [1,2], target = 9", "Input: s = "abc"",
+  // several values on one line, and bare words (abc -> "abc").
+  function splitTop(s) {
+    const out = []; let depth = 0, q = null, cur = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (q) { cur += c; if (c === '\\') cur += s[++i] || ''; else if (c === q) q = null; continue; }
+      if (c === '"' || c === "'") { q = c; cur += c; continue; }
+      if ('[({'.includes(c)) depth++; else if ('])}'.includes(c)) depth--;
+      if (c === ',' && depth === 0) { out.push(cur.trim()); cur = ''; } else cur += c;
+    }
+    if (cur.trim()) out.push(cur.trim());
+    return out;
+  }
+  function parseArgs(text) {
+    const vals = [];
+    for (let line of text.split('\n')) {
+      line = line.trim().replace(/^input\s*:\s*/i, '');
+      if (!line) continue;
+      for (let part of splitTop(line)) {
+        part = part.replace(/^[A-Za-z_]\w*(?:\[\])*\s*=\s*(?!=)/, '').trim();
+        if (part) vals.push(part);
+      }
+    }
+    return vals.map(v => { try { lit(v); return v; } catch (e) { return JSON.stringify(v.replace(/^["']|["']$/g, '')); } });
+  }
+  const argTexts = () => parseArgs($('args').value);
 
   async function visualize() {
     const sol = cur(), lang = st.lang;
     const btn = $('runBtn'); btn.disabled = true; btn.textContent = 'Running…';
     try {
-      if (!st.helperOk) { showErr(HELPER_MSG); return; }
+      if (!st.helperOk) { showErr(helperMsg()); return; }
       const msg = await refreshEntry();
       const entry = sol.entry[lang];
       if (!entry) { showErr(msg || 'No function found in your ' + (lang === 'cpp' ? 'C++' : 'Java') + ' code. Write a function (or a class Solution method) that takes the input and returns the answer.'); return; }
@@ -386,7 +415,7 @@
     if (!gen || !sizes.length) { showErr('Give an input generator and at least one size.'); return; }
     let genFn;
     try { genFn = lit(gen); } catch (e) { showErr('Input generator error: ' + e.message); return; }
-    if (!st.helperOk) { showErr(HELPER_MSG); return; }
+    if (!st.helperOk) { showErr(helperMsg()); return; }
     st.probe = [null, null];
     $('probeOut').classList.remove('hidden');
     btn.disabled = true;
@@ -457,16 +486,17 @@
   // ---------------- helper status ----------------
   async function checkHelper() {
     const chip = $('helperChip');
+    if (HOSTED) { chip.textContent = 'runner: connecting…'; chip.className = 'chip'; }
     try {
       const h = await DSAHelper.health();
       st.helperOk = true; st.helperInfo = h;
       const ok = [h.cpp ? 'C++' : null, h.java ? 'Java' : null].filter(Boolean).join(' + ');
-      chip.textContent = 'helper: ' + (ok || 'connected, no compilers'); chip.className = 'chip ' + (ok ? 'ok' : 'bad');
+      chip.textContent = (h.hosted ? 'online runner: ' : 'helper: ') + (ok || 'connected, no compilers'); chip.className = 'chip ' + (ok ? 'ok' : 'bad');
       chip.title = [h.cpp || 'C++ compiler not found', h.java || 'Java JDK not found'].join('\n');
     } catch (e) {
       st.helperOk = false; st.helperInfo = null;
-      chip.textContent = e.auth ? 'helper: token needed' : 'helper: not running'; chip.className = 'chip bad';
-      chip.title = e.auth ? e.message : 'Start it with: node helper/server.js';
+      chip.textContent = e.auth ? 'helper: token needed' : HOSTED ? 'runner: unreachable' : 'helper: not running'; chip.className = 'chip bad';
+      chip.title = e.auth ? e.message : HOSTED ? e.message : 'Start it with: node helper/server.js';
     }
     renderLangs();
     renderHelperInfo();
@@ -475,7 +505,7 @@
     const served = !!(window.DSA_HELPER && window.DSA_HELPER.token) || !!window.DSA_BRIDGE;
     const h = st.helperInfo;
     $('helperInfo').innerHTML = h
-      ? `Connected. C++: ${esc(h.cpp || 'not found')}<br>Java: ${esc(h.java || 'not found')}`
+      ? (h.hosted ? 'Using the online runner, nothing to install. ' : 'Connected to the helper on your computer. ') + `C++: ${esc(h.cpp || 'not found')}<br>Java: ${esc(h.java || 'not found')}` + (h.hosted ? '<br>To run on your own machine instead, start <code>node helper/server.js</code> and paste its token below.' : '')
       : 'Not connected. Run <code>node helper/server.js</code> on this computer' + (served ? ' and open the page it prints.' : ', then paste its token below.');
     $('tokenRow').classList.toggle('hidden', !!window.DSA_BRIDGE ? false : (window.DSA_HELPER && window.DSA_HELPER.token ? true : false));
   }
