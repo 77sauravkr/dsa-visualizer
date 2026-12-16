@@ -1,0 +1,482 @@
+/* examples.js — each example: solution A (brute force) + solution B (optimal), each in JS / C++ / Java,
+   plus the visual input (args, one JS literal per line) and a generator for the complexity probe. */
+(typeof window !== "undefined" ? window : globalThis).DSA_EXAMPLES = [
+  {
+    name: 'Two Sum — brute force vs hash map', entry: 'twoSum',
+    args: '[5, 3, 8, 1, 6, 4]\n10', expected: '[4, 5]',
+    gen: 'n => [Array.from({length: n}, (_, i) => i * 2), -1]', sizes: '8, 16, 32, 64, 128, 256, 512',
+    a: { label: 'Brute force',
+      js: `function twoSum(nums, target) {
+  for (let i = 0; i < nums.length; i++) {
+    for (let j = i + 1; j < nums.length; j++) {
+      if (nums[i] + nums[j] === target) {
+        return [i, j];
+      }
+    }
+  }
+  return [];
+}`,
+      cpp: `class Solution {
+public:
+    vector<int> twoSum(vector<int>& nums, int target) {
+        for (int i = 0; i < nums.size(); i++) {
+            for (int j = i + 1; j < nums.size(); j++) {
+                if (nums[i] + nums[j] == target) {
+                    return {i, j};
+                }
+            }
+        }
+        return {};
+    }
+};`,
+      java: `class Solution {
+    public int[] twoSum(int[] nums, int target) {
+        for (int i = 0; i < nums.length; i++) {
+            for (int j = i + 1; j < nums.length; j++) {
+                if (nums[i] + nums[j] == target) {
+                    return new int[]{i, j};
+                }
+            }
+        }
+        return new int[0];
+    }
+}` },
+    b: { label: 'Hash map',
+      js: `function twoSum(nums, target) {
+  const seen = new Map();
+  for (let i = 0; i < nums.length; i++) {
+    const need = target - nums[i];
+    if (seen.has(need)) {
+      return [seen.get(need), i];
+    }
+    seen.set(nums[i], i);
+  }
+  return [];
+}`,
+      cpp: `class Solution {
+public:
+    vector<int> twoSum(vector<int>& nums, int target) {
+        unordered_map<int, int> seen;
+        for (int i = 0; i < nums.size(); i++) {
+            int need = target - nums[i];
+            if (seen.count(need)) {
+                return {seen[need], i};
+            }
+            seen[nums[i]] = i;
+        }
+        return {};
+    }
+};`,
+      java: `class Solution {
+    public int[] twoSum(int[] nums, int target) {
+        Map<Integer, Integer> seen = new HashMap<>();
+        for (int i = 0; i < nums.length; i++) {
+            int need = target - nums[i];
+            if (seen.containsKey(need)) {
+                return new int[]{seen.get(need), i};
+            }
+            seen.put(nums[i], i);
+        }
+        return new int[0];
+    }
+}` }
+  },
+  {
+    name: 'Search sorted array — linear vs binary search', entry: 'search',
+    args: '[1, 3, 5, 7, 9, 11, 13, 15, 17, 19]\n13', expected: '6',
+    gen: 'n => [Array.from({length: n}, (_, i) => i * 2), -1]', sizes: '8, 16, 32, 64, 128, 256, 512, 1024, 2048',
+    a: { label: 'Linear scan',
+      js: `function search(nums, target) {
+  for (let i = 0; i < nums.length; i++) {
+    if (nums[i] === target) {
+      return i;
+    }
+  }
+  return -1;
+}`,
+      cpp: `class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        for (int i = 0; i < nums.size(); i++) {
+            if (nums[i] == target) {
+                return i;
+            }
+        }
+        return -1;
+    }
+};`,
+      java: `class Solution {
+    public int search(int[] nums, int target) {
+        for (int i = 0; i < nums.length; i++) {
+            if (nums[i] == target) {
+                return i;
+            }
+        }
+        return -1;
+    }
+}` },
+    b: { label: 'Binary search',
+      js: `function search(nums, target) {
+  let left = 0;
+  let right = nums.length - 1;
+  while (left <= right) {
+    const mid = Math.floor((left + right) / 2);
+    if (nums[mid] === target) {
+      return mid;
+    } else if (nums[mid] < target) {
+      left = mid + 1;
+    } else {
+      right = mid - 1;
+    }
+  }
+  return -1;
+}`,
+      cpp: `class Solution {
+public:
+    int search(vector<int>& nums, int target) {
+        int left = 0;
+        int right = nums.size() - 1;
+        while (left <= right) {
+            int mid = left + (right - left) / 2;
+            if (nums[mid] == target) {
+                return mid;
+            } else if (nums[mid] < target) {
+                left = mid + 1;
+            } else {
+                right = mid - 1;
+            }
+        }
+        return -1;
+    }
+};`,
+      java: `class Solution {
+    public int search(int[] nums, int target) {
+        int left = 0;
+        int right = nums.length - 1;
+        while (left <= right) {
+            int mid = left + (right - left) / 2;
+            if (nums[mid] == target) {
+                return mid;
+            } else if (nums[mid] < target) {
+                left = mid + 1;
+            } else {
+                right = mid - 1;
+            }
+        }
+        return -1;
+    }
+}` }
+  },
+  {
+    name: 'Fibonacci — plain recursion vs dynamic programming', entry: 'fib',
+    args: '5', expected: '5',
+    gen: 'n => [n]', sizes: '4, 8, 12, 16, 20, 22',
+    a: { label: 'Recursion',
+      js: `function fib(n) {
+  if (n < 2) {
+    return n;
+  }
+  return fib(n - 1) + fib(n - 2);
+}`,
+      cpp: `class Solution {
+public:
+    int fib(int n) {
+        if (n < 2) {
+            return n;
+        }
+        return fib(n - 1) + fib(n - 2);
+    }
+};`,
+      java: `class Solution {
+    public int fib(int n) {
+        if (n < 2) {
+            return n;
+        }
+        return fib(n - 1) + fib(n - 2);
+    }
+}` },
+    b: { label: 'DP table',
+      js: `function fib(n) {
+  if (n < 2) return n;
+  const dp = new Array(n + 1).fill(0);
+  dp[1] = 1;
+  for (let i = 2; i <= n; i++) {
+    dp[i] = dp[i - 1] + dp[i - 2];
+  }
+  return dp[n];
+}`,
+      cpp: `class Solution {
+public:
+    int fib(int n) {
+        if (n < 2) return n;
+        vector<int> dp(n + 1, 0);
+        dp[1] = 1;
+        for (int i = 2; i <= n; i++) {
+            dp[i] = dp[i - 1] + dp[i - 2];
+        }
+        return dp[n];
+    }
+};`,
+      java: `class Solution {
+    public int fib(int n) {
+        if (n < 2) return n;
+        int[] dp = new int[n + 1];
+        dp[1] = 1;
+        for (int i = 2; i <= n; i++) {
+            dp[i] = dp[i - 1] + dp[i - 2];
+        }
+        return dp[n];
+    }
+}` }
+  },
+  {
+    name: 'Maximum subarray — brute force vs Kadane', entry: 'maxSubArray',
+    args: '[-2, 1, -3, 4, -1, 2, 1, -5, 4]', expected: '6',
+    gen: 'n => [Array.from({length: n}, (_, i) => (i % 7) - 3)]', sizes: '8, 16, 32, 64, 128, 256, 512',
+    a: { label: 'Brute force',
+      js: `function maxSubArray(nums) {
+  let best = -Infinity;
+  for (let i = 0; i < nums.length; i++) {
+    let sum = 0;
+    for (let j = i; j < nums.length; j++) {
+      sum += nums[j];
+      best = Math.max(best, sum);
+    }
+  }
+  return best;
+}`,
+      cpp: `class Solution {
+public:
+    int maxSubArray(vector<int>& nums) {
+        int best = INT_MIN;
+        for (int i = 0; i < nums.size(); i++) {
+            int sum = 0;
+            for (int j = i; j < nums.size(); j++) {
+                sum += nums[j];
+                best = max(best, sum);
+            }
+        }
+        return best;
+    }
+};`,
+      java: `class Solution {
+    public int maxSubArray(int[] nums) {
+        int best = Integer.MIN_VALUE;
+        for (int i = 0; i < nums.length; i++) {
+            int sum = 0;
+            for (int j = i; j < nums.length; j++) {
+                sum += nums[j];
+                best = Math.max(best, sum);
+            }
+        }
+        return best;
+    }
+}` },
+    b: { label: 'Kadane',
+      js: `function maxSubArray(nums) {
+  let best = nums[0];
+  let cur = nums[0];
+  for (let i = 1; i < nums.length; i++) {
+    cur = Math.max(nums[i], cur + nums[i]);
+    best = Math.max(best, cur);
+  }
+  return best;
+}`,
+      cpp: `class Solution {
+public:
+    int maxSubArray(vector<int>& nums) {
+        int best = nums[0];
+        int cur = nums[0];
+        for (int i = 1; i < nums.size(); i++) {
+            cur = max(nums[i], cur + nums[i]);
+            best = max(best, cur);
+        }
+        return best;
+    }
+};`,
+      java: `class Solution {
+    public int maxSubArray(int[] nums) {
+        int best = nums[0];
+        int cur = nums[0];
+        for (int i = 1; i < nums.length; i++) {
+            cur = Math.max(nums[i], cur + nums[i]);
+            best = Math.max(best, cur);
+        }
+        return best;
+    }
+}` }
+  },
+  {
+    name: 'Longest common subsequence — recursion vs 2D DP', entry: 'lcs',
+    args: '"abcde"\n"ace"', expected: '3',
+    gen: 'n => ["abcdefghijklmnop".slice(0, n), "acegikmoqsuwy".slice(0, n)]', sizes: '2, 3, 4, 5, 6, 7, 8, 9',
+    a: { label: 'Recursion',
+      js: `function lcs(a, b) {
+  function go(i, j) {
+    if (i === a.length || j === b.length) return 0;
+    if (a[i] === b[j]) return 1 + go(i + 1, j + 1);
+    return Math.max(go(i + 1, j), go(i, j + 1));
+  }
+  return go(0, 0);
+}`,
+      cpp: `class Solution {
+public:
+    int go(string& a, string& b, int i, int j) {
+        if (i == a.size() || j == b.size()) return 0;
+        if (a[i] == b[j]) return 1 + go(a, b, i + 1, j + 1);
+        return max(go(a, b, i + 1, j), go(a, b, i, j + 1));
+    }
+    int lcs(string a, string b) {
+        return go(a, b, 0, 0);
+    }
+};`,
+      java: `class Solution {
+    int go(String a, String b, int i, int j) {
+        if (i == a.length() || j == b.length()) return 0;
+        if (a.charAt(i) == b.charAt(j)) return 1 + go(a, b, i + 1, j + 1);
+        return Math.max(go(a, b, i + 1, j), go(a, b, i, j + 1));
+    }
+    public int lcs(String a, String b) {
+        return go(a, b, 0, 0);
+    }
+}` },
+    b: { label: '2D DP table',
+      js: `function lcs(a, b) {
+  const m = a.length, n = b.length;
+  const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      if (a[i - 1] === b[j - 1]) {
+        dp[i][j] = dp[i - 1][j - 1] + 1;
+      } else {
+        dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+      }
+    }
+  }
+  return dp[m][n];
+}`,
+      cpp: `class Solution {
+public:
+    int lcs(string a, string b) {
+        int m = a.size(), n = b.size();
+        vector<vector<int>> dp(m + 1, vector<int>(n + 1, 0));
+        for (int i = 1; i <= m; i++) {
+            for (int j = 1; j <= n; j++) {
+                if (a[i - 1] == b[j - 1]) {
+                    dp[i][j] = dp[i - 1][j - 1] + 1;
+                } else {
+                    dp[i][j] = max(dp[i - 1][j], dp[i][j - 1]);
+                }
+            }
+        }
+        return dp[m][n];
+    }
+};`,
+      java: `class Solution {
+    public int lcs(String a, String b) {
+        int m = a.length(), n = b.length();
+        int[][] dp = new int[m + 1][n + 1];
+        for (int i = 1; i <= m; i++) {
+            for (int j = 1; j <= n; j++) {
+                if (a.charAt(i - 1) == b.charAt(j - 1)) {
+                    dp[i][j] = dp[i - 1][j - 1] + 1;
+                } else {
+                    dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+                }
+            }
+        }
+        return dp[m][n];
+    }
+}` }
+  },
+  {
+    name: 'Sort — bubble sort vs insertion sort', entry: 'sortArray',
+    args: '[5, 2, 9, 1, 7, 3]', expected: '[1, 2, 3, 5, 7, 9]',
+    gen: 'n => [Array.from({length: n}, (_, i) => n - i)]', sizes: '8, 16, 32, 64, 128, 256',
+    a: { label: 'Bubble sort',
+      js: `function sortArray(nums) {
+  for (let i = 0; i < nums.length; i++) {
+    for (let j = 0; j < nums.length - 1 - i; j++) {
+      if (nums[j] > nums[j + 1]) {
+        const tmp = nums[j];
+        nums[j] = nums[j + 1];
+        nums[j + 1] = tmp;
+      }
+    }
+  }
+  return nums;
+}`,
+      cpp: `class Solution {
+public:
+    vector<int> sortArray(vector<int>& nums) {
+        for (int i = 0; i < nums.size(); i++) {
+            for (int j = 0; j < (int)nums.size() - 1 - i; j++) {
+                if (nums[j] > nums[j + 1]) {
+                    int tmp = nums[j];
+                    nums[j] = nums[j + 1];
+                    nums[j + 1] = tmp;
+                }
+            }
+        }
+        return nums;
+    }
+};`,
+      java: `class Solution {
+    public int[] sortArray(int[] nums) {
+        for (int i = 0; i < nums.length; i++) {
+            for (int j = 0; j < nums.length - 1 - i; j++) {
+                if (nums[j] > nums[j + 1]) {
+                    int tmp = nums[j];
+                    nums[j] = nums[j + 1];
+                    nums[j + 1] = tmp;
+                }
+            }
+        }
+        return nums;
+    }
+}` },
+    b: { label: 'Insertion sort',
+      js: `function sortArray(nums) {
+  for (let i = 1; i < nums.length; i++) {
+    const key = nums[i];
+    let j = i - 1;
+    while (j >= 0 && nums[j] > key) {
+      nums[j + 1] = nums[j];
+      j--;
+    }
+    nums[j + 1] = key;
+  }
+  return nums;
+}`,
+      cpp: `class Solution {
+public:
+    vector<int> sortArray(vector<int>& nums) {
+        for (int i = 1; i < nums.size(); i++) {
+            int key = nums[i];
+            int j = i - 1;
+            while (j >= 0 && nums[j] > key) {
+                nums[j + 1] = nums[j];
+                j--;
+            }
+            nums[j + 1] = key;
+        }
+        return nums;
+    }
+};`,
+      java: `class Solution {
+    public int[] sortArray(int[] nums) {
+        for (int i = 1; i < nums.length; i++) {
+            int key = nums[i];
+            int j = i - 1;
+            while (j >= 0 && nums[j] > key) {
+                nums[j + 1] = nums[j];
+                j--;
+            }
+            nums[j + 1] = key;
+        }
+        return nums;
+    }
+}` }
+  }
+];
+if (typeof module === 'object' && module.exports) module.exports = globalThis.DSA_EXAMPLES;

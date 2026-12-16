@@ -1,0 +1,70 @@
+# DSA Visualizer
+
+Paste a solution (JavaScript, C++ or Java), give it an input, and watch it run step by step: current line, variables,
+arrays with pointer arrows, 2D DP tables, hash maps/sets, linked lists, trees, stacks and the recursion call stack.
+It counts what your code actually does (steps, loop iterations, calls, memory), runs it on growing inputs to work out
+time and space complexity, and compares brute force against the optimal solution. **No AI API, no account, no cost.**
+
+## How it runs, and where
+
+| Language | Runs in | Needs |
+|---|---|---|
+| JavaScript | your browser (a Web Worker) | nothing |
+| C++ | the **local helper** on your computer (`clang++`/`g++`) | `node helper/server.js` |
+| Java | the **local helper** (`javac` + `java`) | `node helper/server.js` |
+
+C++ and Java cannot be compiled inside a browser tab in any practical way, so a small helper on your own machine does it.
+The helper only listens on `127.0.0.1`, rejects requests from other websites, and requires a secret token.
+
+### Option A: web app (simplest)
+```bash
+node helper/server.js          # prints the URL and a token; serves the app too
+# open http://127.0.0.1:7878
+```
+JavaScript only, no helper: `cd dsa-visualizer && python3 -m http.server 8765`.
+
+### Option B: Chrome extension
+```bash
+node extension/build.js        # creates extension/dist  (364 KB)
+```
+Chrome → `chrome://extensions` → Developer mode → **Load unpacked** → pick `extension/dist`. The toolbar button opens the app.
+Run `node helper/server.js` for C++/Java and paste its token once under **Saved & settings**.
+The extension asks for two permissions only: `storage` and access to `http://127.0.0.1:7878`.
+
+## Storage: how much it takes
+
+| What | Size |
+|---|---|
+| Extension package | ~364 KB |
+| One saved workspace (2 solutions × 3 languages + input) | ~2.5 KB in `chrome.storage.local` |
+| `chrome.storage.local` quota | 10 MB, so roughly 4,000 saved workspaces |
+| Helper code + C++/Java parsers (WASM) | ~5 MB |
+| Helper build cache (`~/.dsa-helper/cache`) | ~100 KB per compiled solution + a ~40 MB precompiled C++ header; auto-pruned to 300 MB / 14 days |
+
+## Tests
+```bash
+node --test tests/engine.test.js tests/complexity.test.js tests/examples.test.js   # unit + 6 examples x 3 languages
+node tests/sheet/run.js                                                           # the Striver-sheet corpus
+node tests/sheet/run.js batch7 --no-probe                                          # one batch, no complexity probes
+```
+The sheet test runs every problem's **brute force and optimal** solution in **JS, C++ and Java** and checks that
+(1) there is no error, (2) the answer equals the hand-checked expected value, (3) all six implementations agree,
+(4) the trace is well-formed (lines inside the source, balanced calls and returns), and
+(5) where a generator is declared, the measured complexity matches the declared Big-O.
+
+Current corpus: **124 problems, 744 solution runs** (arrays, linked lists, trees, sorting, binary search, strings,
+recursion/backtracking, stacks and sliding window, greedy, bits and math, DP, graphs, heaps, hashing, matrices). All pass.
+
+## Limits (read these)
+- **Library calls count as one step.** `sort()`, `includes()`, `find()`, `Arrays.sort`… are a single counted step, so
+  a solution that sorts shows no n log n term in the step count. The UI warns when it sees a sort; the *Real time* metric shows true cost.
+- Memory is an **estimate** (cells held by your variables, input excluded). Real time on tiny inputs is noisy.
+- Array reads/writes and map/set operation counts exist for **JavaScript only**; C++/Java show steps, loops, calls, depth, memory and time.
+- Complexity comes from the **input generator** you give it (`n => [args…]`). A friendly generator hides the worst case.
+- Only the first 3,000 steps are animated; counters cover the whole run. Runaway code stops after ~3 million steps.
+- Not supported yet: class-design problems (LRU cache, MinStack, Trie with `insert/search`), because they need an operation-sequence driver;
+  `switch` bodies and lambdas are not traced line by line; C++ parameter types limited to ints, floats, bool, char, string, `vector`, `pair`, sets, `ListNode*`, `TreeNode*`;
+  Java parameter types to primitives, `String`, arrays, `List`, `Set`, `ListNode`, `TreeNode`.
+- Linked lists and trees render as ordered cells (level order for trees), not node-and-arrow diagrams.
+
+See `PLAN.md` for the design.

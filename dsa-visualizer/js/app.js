@@ -1,0 +1,524 @@
+/* app.js — UI wiring */
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const COLORS = ['#38bdf8', '#f472b6'];
+  const LANGS = [['js', 'JavaScript'], ['cpp', 'C++'], ['java', 'Java']];
+  const { fmt } = window.DSAFmt;
+  const PH_HTML = document.getElementById('placeholder').innerHTML;   // first-run guide, restored when no run is shown
+  const lit = t => new Function('list', 'tree', 'return (' + t + ')')(a => a, a => a);   // list([..]) / tree([..]) are sent to the helper as plain arrays
+  const blankSol = (label, codes) => ({ label, codes, entry: {}, fns: {}, meta: {} });
+
+  const TEMPLATE_B = {
+    js: '// paste your second solution here\nfunction solve() {\n  \n}\n',
+    cpp: '// paste your second solution here\nclass Solution {\npublic:\n    int solve() {\n        return 0;\n    }\n};\n',
+    java: '// paste your second solution here\nclass Solution {\n    public int solve() {\n        return 0;\n    }\n}\n'
+  };
+
+  const st = {
+    sols: [blankSol('Solution A', { js: '', cpp: '', java: '' }), null],
+    lang: 'js', active: 0, mode: 'edit',
+    run: null, runs: [null, null], steps: [], idx: 0, playing: false, timer: null,
+    probe: [null, null], metric: 'ops', helperOk: false, helperInfo: null, exampleEntry: null
+  };
+  const cur = () => st.sols[st.active];
+  const code = (sol = cur()) => sol.codes[st.lang] || '';
+
+  // ---------------- editor ----------------
+  const editor = $('editor'), gutter = $('gutter');
+  function updateGutter() {
+    const n = editor.value.split('\n').length;
+    let s = ''; for (let i = 1; i <= n; i++) s += i + '\n';
+    gutter.textContent = s;
+    gutter.scrollTop = editor.scrollTop;
+  }
+  editor.addEventListener('input', () => { cur().codes[st.lang] = editor.value; updateGutter(); scheduleEntryRefresh(); });
+  editor.addEventListener('scroll', () => { gutter.scrollTop = editor.scrollTop; });
+  editor.addEventListener('keydown', e => {
+    if (e.key === 'Tab') { e.preventDefault(); editor.setRangeText('  ', editor.selectionStart, editor.selectionEnd, 'end'); editor.dispatchEvent(new Event('input')); }
+  });
+  let entryTimer;
+  function scheduleEntryRefresh() { clearTimeout(entryTimer); entryTimer = setTimeout(refreshEntry, 450); }
+
+  // pick the function the user most likely wants to call: defined once, never called (not a helper / recursive)
+  function pickEntry(fns, src) {
+    const uncalled = fns.filter(f => (src.match(new RegExp('\\b' + f + '\\s*\\(', 'g')) || []).length <= 1);
+    return uncalled[0] || fns[0] || '';
+  }
+  // parse a solution for the current language: fills meta / function list / entry. Returns an error message or null.
+  async function analyze(sol, lang = st.lang) {
+    const src = sol.codes[lang] || '';
+    if (lang === 'js') {
+      try {
+        const r = DSAInstrument.instrument(src);
+        sol.meta.js = r.meta;
+        let fns = r.meta.functions.filter(f => f.topLevel).map(f => f.name);
+        if (!fns.length) fns = r.meta.functions.map(f => f.name);
+        sol.fns.js = [...new Set(fns)];
+        return null;
+      } catch (e) {
+        sol.meta.js = null; sol.fns.js = [];
+        return 'Syntax error' + (e.loc ? ` (line ${e.loc.line})` : '') + ': ' + e.message.replace(/\s*\(\d+:\d+\)$/, '');
+      }
+    }
+    if (!st.helperOk) { sol.fns[lang] = []; sol.meta[lang] = null; return null; }
+    try {
+      const r = await DSAHelper.analyze(lang, src);
+      if (r.error) { sol.fns[lang] = []; return r.error; }
+      sol.meta[lang] = { indexMap: r.indexMap || {}, functions: r.functions };
+      sol.fns[lang] = [...new Set(r.functions.map(f => f.name))];
+      return r.hasError ? 'The code has a syntax error — the compiler will show the details when you press Visualize.' : null;
+    } catch (e) { sol.fns[lang] = []; return e.message; }
+  }
+  async function refreshEntry() {
+    const sol = cur(), lang = st.lang;
+    const msg = await analyze(sol, lang);
+    if (lang !== st.lang || sol !== cur()) return;
+    showErr(msg);
+    const fns = sol.fns[lang] || [];
+    if (!fns.includes(sol.entry[lang])) sol.entry[lang] = (st.exampleEntry && fns.includes(st.exampleEntry)) ? st.exampleEntry : pickEntry(fns, code(sol));
+    const sel = $('entrySel');
+    sel.innerHTML = fns.map(f => `<option>${esc(f)}</option>`).join('') || '<option value="">—</option>';
+    sel.value = sol.entry[lang] || '';
+  }
+  function showErr(msg) { const e = $('codeErr'); if (msg) { e.textContent = msg; e.classList.remove('hidden'); } else e.classList.add('hidden'); }
+  $('entrySel').addEventListener('change', e => { cur().entry[st.lang] = e.target.value; });
+
+  // ---------------- language + tabs ----------------
+  function renderLangs() {
+    $('langs').innerHTML = '';
+    LANGS.forEach(([id, name]) => {
+      const b = document.createElement('button');
+      b.textContent = name; b.className = st.lang === id ? 'on' : '';
+      if (id !== 'js' && !st.helperOk) b.title = 'Needs the local helper (node helper/server.js)';
+      b.onclick = () => setLang(id);
+      $('langs').append(b);
+    });
+  }
+  async function setLang(l) {
+    if (l === st.lang) return;
+    stop(); st.lang = l; leaveView(true); st.probe = [null, null]; $('probeOut').classList.add('hidden');
+    renderLangs(); loadEditor();
+    if (l !== 'js' && !st.helperOk) showErr('C++ and Java run through the local helper, which is not connected. Start it with:  node helper/server.js   (see Settings)');
+    await refreshEntry();
+  }
+  function loadEditor() {
+    editor.value = code(); updateGutter();
+    editor.placeholder = '';
+  }
+  function renderTabs() {
+    const t = $('tabs'); t.innerHTML = '';
+    st.sols.forEach((s, i) => {
+      if (!s) return;
+      const b = document.createElement('button');
+      b.className = 'tab' + (i === st.active ? ' on' : '');
+      b.innerHTML = `<i style="background:${COLORS[i]}"></i>${esc(s.label)}`;
+      b.onclick = () => switchTab(i);
+      t.append(b);
+    });
+    if (!st.sols[1]) {
+      const add = document.createElement('button');
+      add.className = 'tab add'; add.textContent = '+ Add solution to compare';
+      add.onclick = () => { st.sols[1] = blankSol('Solution B', Object.assign({}, TEMPLATE_B)); renderTabs(); switchTab(1); };
+      t.append(add);
+    }
+  }
+  function switchTab(i) { stop(); st.active = i; leaveView(); loadEditor(); renderTabs(); refreshEntry(); }
+
+  // ---------------- examples ----------------
+  const exSel = $('exampleSel');
+  exSel.innerHTML = DSA_EXAMPLES.map((e, i) => `<option value="${i}">${esc(e.name)}</option>`).join('');
+  exSel.addEventListener('change', () => loadExample(+exSel.value));
+  async function loadExample(i) {
+    const ex = DSA_EXAMPLES[i];
+    stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = ex.entry;
+    st.sols[0] = blankSol(ex.a.label, { js: ex.a.js, cpp: ex.a.cpp, java: ex.a.java });
+    st.sols[1] = ex.b ? blankSol(ex.b.label, { js: ex.b.js, cpp: ex.b.cpp, java: ex.b.java }) : null;
+    $('args').value = ex.args; $('expected').value = ex.expected || '';
+    $('gen').value = ex.gen; $('sizes').value = ex.sizes;
+    st.active = 0;
+    $('probeOut').classList.add('hidden');
+    $('stats').innerHTML = '<div class="empty">Run a visualization to see operation counts, memory and time.</div>';
+    leaveView(true); loadEditor(); renderTabs();
+    await refreshEntry();
+  }
+
+  // ---------------- code view ----------------
+  const KW = {
+    js: 'function|return|if|else|for|while|do|break|continue|const|let|var|new|of|in|class|switch|case|default|throw|try|catch|finally|typeof|true|false|null|undefined',
+    cpp: 'return|if|else|for|while|do|break|continue|const|new|class|struct|public|private|switch|case|default|throw|try|catch|true|false|nullptr|auto|int|long|bool|char|double|float|void|string|vector|unordered_map|map|set|unordered_set|using|namespace|static|template|typename|include|size_t',
+    java: 'return|if|else|for|while|do|break|continue|final|new|class|public|private|static|switch|case|default|throw|throws|try|catch|finally|true|false|null|int|long|boolean|char|double|float|void|String|List|Map|Set|import|this'
+  };
+  function highlight(line, lang) {
+    const re = new RegExp('(\\/\\/.*$|#.*$)|("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|`(?:[^`\\\\]|\\\\.)*`)|\\b(' + (KW[lang] || KW.js) + ')\\b|\\b(\\d+(?:\\.\\d+)?)\\b', 'g');
+    let out = '', last = 0, m;
+    while ((m = re.exec(line))) {
+      out += esc(line.slice(last, m.index));
+      const cls = m[1] ? 'c' : m[2] ? 's' : m[3] ? 'k' : 'n';
+      out += `<span class="t-${cls}">${esc(m[0])}</span>`;
+      last = m.index + m[0].length;
+      if (m[0] === '') re.lastIndex++;
+    }
+    return out + esc(line.slice(last));
+  }
+  function buildCodeView(run) {
+    const lines = run.code.split('\n');
+    const hits = run.result.stats.hits || {}, max = Math.max(1, ...Object.values(hits));
+    const cv = $('codeView');
+    cv.innerHTML = lines.map((l, i) => {
+      const h = hits[i + 1] || 0;
+      const w = h ? Math.max(6, Math.log(h + 1) / Math.log(max + 1) * 100) : 0;
+      return `<div class="cl" data-l="${i + 1}"><span class="gn">${i + 1}</span><span class="gt">${highlight(l, run.lang) || ' '}</span>` +
+        `<span class="heat" title="executed ${h.toLocaleString()}×"><i style="width:${w}%"></i>${h ? `<em>${h.toLocaleString()}×</em>` : ''}</span></div>`;
+    }).join('');
+    cv._lines = [...cv.children]; cv._cur = null;
+  }
+  function setActiveLine(line) {
+    const cv = $('codeView');
+    if (!cv._lines) return;
+    if (cv._cur) cv._cur.classList.remove('active');
+    const e = cv._lines[line - 1];
+    if (e) {
+      e.classList.add('active'); cv._cur = e;
+      const top = e.offsetTop, h = cv.clientHeight;
+      if (top < cv.scrollTop + 20 || top > cv.scrollTop + h - 40) cv.scrollTo({ top: Math.max(0, top - h / 3), behavior: 'smooth' });
+    }
+  }
+  function enterView() {
+    st.mode = 'view';
+    $('editorBox').classList.add('hidden'); $('codeView').classList.remove('hidden');
+    $('editBtn').classList.remove('hidden');
+    $('viz').classList.remove('hidden'); $('placeholder').classList.add('hidden');
+  }
+  function leaveView(reset) {
+    stop();
+    st.mode = 'edit';
+    $('editorBox').classList.remove('hidden'); $('codeView').classList.add('hidden');
+    $('editBtn').classList.add('hidden');
+    if (reset || !st.runs[st.active] || st.runs[st.active].lang !== st.lang) {
+      $('viz').classList.add('hidden'); $('placeholder').classList.remove('hidden');
+      $('placeholder').innerHTML = PH_HTML;
+      $('stepInfo').textContent = 'no run yet'; $('banner').classList.add('hidden'); $('logs').classList.add('hidden');
+      $('scrub').max = 0;
+    }
+  }
+  $('editBtn').onclick = () => leaveView(true);
+
+  // ---------------- run + playback ----------------
+  const argTexts = () => $('args').value.split('\n').map(s => s.trim()).filter(Boolean);
+
+  async function visualize() {
+    const sol = cur(), lang = st.lang;
+    const btn = $('runBtn'); btn.disabled = true; btn.textContent = 'Running…';
+    try {
+      const msg = await analyze(sol, lang);
+      if (lang === 'js' && msg) { showErr(msg); return; }
+      await refreshEntry();
+      const entry = sol.entry[lang];
+      if (!entry) { showErr(lang === 'js' ? 'No function found. Define a function like `function solve(nums) { ... }`.' : 'No function found in your ' + (lang === 'cpp' ? 'C++' : 'Java') + ' code.'); return; }
+      const src = code(sol);
+      let result, meta;
+      if (lang === 'js') {
+        const ins = DSAInstrument.instrument(src);
+        meta = ins.meta;
+        result = await DSARunner.run({ code: ins.code, raw: src, entry, argsText: argTexts(), mode: 'trace', timeRaw: true });
+      } else {
+        if (!st.helperOk) { showErr('The local helper is not connected. Start it with:  node helper/server.js'); return; }
+        let args;
+        try { args = argTexts().map(lit); } catch (e) { showErr('Could not read the input: ' + e.message); return; }
+        btn.textContent = 'Compiling…';
+        result = await DSAHelper.run({ lang, code: src, entry, args, mode: 'trace', timeRaw: true });
+        if (result.compileError) { showErr((lang === 'cpp' ? 'C++' : 'Java') + ' compile error — ' + result.compileError.message); return; }
+        meta = { indexMap: (sol.meta[lang] && sol.meta[lang].indexMap) || {} };
+      }
+      showErr(null);
+      const run = { code: src, lang, meta, result, entry };
+      st.runs[st.active] = run; st.run = run;
+      load(run);
+    } catch (e) { showErr(e.message); }
+    finally { btn.disabled = false; btn.textContent = '▶ Visualize'; }
+  }
+  $('runBtn').onclick = visualize;
+
+  function load(run) {
+    const r = run.result;
+    let last = null;                       // steps without their own snapshot reuse the previous one
+    st.steps = r.steps.map(s => { if (s.vars) last = s.vars; else s.vars = last || {}; return s; });
+    st.lines = run.code.split('\n');
+    enterView();
+    buildCodeView(run);
+    DSAViz.clear();
+    renderStats(run);
+    renderLogs(r);
+    if (!st.steps.length) {
+      $('stepInfo').textContent = r.error ? 'error' : 'no steps';
+      $('viz').classList.add('hidden'); $('placeholder').classList.remove('hidden');
+      $('placeholder').innerHTML = `<div class="ph-big">${r.error ? 'Your code stopped with an error' : 'Nothing to show'}</div><p>${esc(r.error ? r.error.message : '')}</p>`;
+      return;
+    }
+    $('scrub').max = st.steps.length - 1;
+    go(0);
+  }
+
+  function go(i) {
+    const n = st.steps.length;
+    if (!n) return;
+    st.idx = Math.max(0, Math.min(n - 1, i));
+    const s = st.steps[st.idx], prev = st.idx > 0 ? st.steps[st.idx - 1] : null;
+    DSAViz.render(s, prev, { meta: st.run.meta, lines: st.lines, index: st.idx, total: n });
+    setActiveLine(s.line);
+    $('scrub').value = st.idx;
+    const r = st.run.result;
+    $('stepInfo').textContent = `step ${st.idx + 1} / ${n}` + (r.truncated ? ` (first ${n} of ${r.stats.steps.toLocaleString()} shown)` : '');
+    const b = $('banner');
+    if (r.error) {
+      b.className = 'banner bad';
+      b.textContent = (r.error.limit ? '⏹ ' : '✖ ') + r.error.message + (st.idx === n - 1 ? '' : ' — jump to the last step to see where it stopped.');
+    } else if (st.idx === n - 1) {
+      if (r.truncated) { b.className = 'banner info'; b.innerHTML = `Animation covers the first ${n.toLocaleString()} steps. The full run took ${r.stats.steps.toLocaleString()} steps — counters below include all of them. Result: <code>${esc(fmt(r.result, true))}</code>`; }
+      else { b.className = 'banner ok'; b.innerHTML = `✔ Returned <code>${esc(fmt(r.result, true))}</code>` + expectedNote(r); }
+    } else b.className = 'banner hidden';
+    if (st.idx === n - 1 && st.playing) stop();
+  }
+
+  function deser(v) {
+    if (v === null || typeof v !== 'object') return v;
+    switch (v.t) {
+      case 'u': return undefined;
+      case 'n': return v.v;
+      case 'a': return v.v.map(deser);
+      case 'o': return Object.fromEntries(v.v.map(([k, x]) => [k, deser(x)]));
+      default: return null;
+    }
+  }
+  function expectedNote(r) {
+    const t = $('expected').value.trim();
+    if (!t) return '';
+    try {
+      const exp = lit(t);
+      const ok = JSON.stringify(deser(r.result)) === JSON.stringify(exp);
+      return ok ? ' <span class="pill run">matches expected ✓</span>' : ` <span class="pill bad">expected ${esc(JSON.stringify(exp))} ✗</span>`;
+    } catch (e) { return ''; }
+  }
+
+  function play() {
+    if (!st.steps.length) return;
+    if (st.idx >= st.steps.length - 1) go(0);
+    st.playing = true; $('bPlay').textContent = '⏸';
+    const tick = () => {
+      if (!st.playing) return;
+      if (st.idx >= st.steps.length - 1) { stop(); return; }
+      go(st.idx + 1);
+      st.timer = setTimeout(tick, 1000 / (+$('speed').value));
+    };
+    st.timer = setTimeout(tick, 1000 / (+$('speed').value));
+  }
+  function stop() { st.playing = false; clearTimeout(st.timer); $('bPlay').textContent = '▶'; }
+  $('bPlay').onclick = () => st.playing ? stop() : play();
+  $('bNext').onclick = () => { stop(); go(st.idx + 1); };
+  $('bPrev').onclick = () => { stop(); go(st.idx - 1); };
+  $('bFirst').onclick = () => { stop(); go(0); };
+  $('bLast').onclick = () => { stop(); go(st.steps.length - 1); };
+  $('scrub').oninput = e => { stop(); go(+e.target.value); };
+  document.addEventListener('keydown', e => {
+    if (st.mode !== 'view' || /^(TEXTAREA|INPUT|SELECT)$/.test(document.activeElement.tagName)) return;
+    if (e.key === ' ') { e.preventDefault(); $('bPlay').click(); }
+    else if (e.key === 'ArrowRight') { stop(); go(st.idx + 1); }
+    else if (e.key === 'ArrowLeft') { stop(); go(st.idx - 1); }
+    else if (e.key === 'Home') { stop(); go(0); }
+    else if (e.key === 'End') { stop(); go(st.steps.length - 1); }
+  });
+
+  // ---------------- stats ----------------
+  function renderStats(run) {
+    const s = run.result.stats, r = run.result;
+    const num = v => Number(v).toLocaleString();
+    const ms = r.rawMs != null ? (r.rawMs < 0.001 ? '<0.001' : r.rawMs < 0.01 ? '<0.01' : r.rawMs.toFixed(r.rawMs < 1 ? 3 : 2)) + ' ms' : '—';
+    const rw = s.noRW ? 'n/a' : `${num(s.reads)} / ${num(s.writes)}`;
+    const cards = [
+      ['Steps executed', num(s.steps), 'statements run — the main operation count'],
+      ['Loop iterations', num(s.iters), 'times a loop body started'],
+      ['Function calls', num(s.calls), s.calls ? `deepest recursion: ${s.maxDepth}` : 'no calls'],
+      ['Array reads / writes', rw, s.noRW ? 'only counted for JavaScript' : 'on the input arrays'],
+      ['Map / Set ops', s.noRW ? 'n/a' : num(s.mapOps), s.noRW ? 'only counted for JavaScript' : 'get · set · has · add · delete'],
+      ['Extra memory (est.)', `${num(s.peakAux)} cells`, `≈ ${num(s.peakAux * 8)} bytes beyond the input`],
+      ['Real run time', ms, 'plain compiled/uninstrumented code, averaged']
+    ];
+    $('stats').innerHTML = cards.map(c => `<div class="stat"><div class="sv">${c[1]}</div><div class="sl">${c[0]}</div><div class="sh">${c[2]}</div></div>`).join('') +
+      (st.probe[st.active] ? '' : '<div class="stat tip"><div class="sl">Want Big-O?</div><div class="sh">Press <b>⚡ Measure growth</b> below — it runs this solution on bigger and bigger inputs.</div></div>');
+  }
+  function renderLogs(r) {
+    const l = $('logs');
+    if (r.logs && r.logs.length) { l.classList.remove('hidden'); l.innerHTML = '<b>program output</b>' + r.logs.map(x => `<div>${esc(x)}</div>`).join(''); }
+    else l.classList.add('hidden');
+  }
+
+  // ---------------- probe / compare ----------------
+  async function measure() {
+    const btn = $('probeBtn');
+    const lang = st.lang;
+    const sizes = $('sizes').value.split(/[,\s]+/).map(Number).filter(n => n > 0 && isFinite(n));
+    const gen = $('gen').value.trim();
+    if (!gen || !sizes.length) { showErr('Give an input generator and at least one size.'); return; }
+    let genFn;
+    try { genFn = lit(gen); } catch (e) { showErr('Input generator error: ' + e.message); return; }
+    if (lang !== 'js' && !st.helperOk) { showErr('The local helper is not connected. Start it with:  node helper/server.js'); return; }
+    st.probe = [null, null];
+    $('probeOut').classList.remove('hidden');
+    btn.disabled = true;
+    try {
+      for (let i = 0; i < 2; i++) {
+        const sol = st.sols[i];
+        if (!sol) continue;
+        btn.textContent = `Measuring ${sol.label}…`;
+        const msg = await analyze(sol, lang);
+        if (msg && lang === 'js') { st.probe[i] = { points: [], stopped: `${sol.label}: ${msg}` }; drawProbe(); continue; }
+        if (!sol.fns[lang].includes(sol.entry[lang])) sol.entry[lang] = (st.exampleEntry && sol.fns[lang].includes(st.exampleEntry)) ? st.exampleEntry : pickEntry(sol.fns[lang], code(sol));
+        if (!sol.entry[lang]) { st.probe[i] = { points: [], stopped: `${sol.label}: no function found` }; drawProbe(); continue; }
+        const src = code(sol);
+        try {
+          if (lang === 'js') {
+            const ins = DSAInstrument.instrument(src);
+            const pts = [];
+            st.probe[i] = { points: pts, stopped: null };
+            st.probe[i] = await DSARunner.probe({ code: ins.code, raw: src, entry: sol.entry[lang], gen, sizes }, p => { pts.push(p); drawProbe(); });
+          } else {
+            const runs = sizes.map(n => ({ n, args: genFn(n) }));
+            const res = await DSAHelper.probe({ lang, code: src, entry: sol.entry[lang], runs });
+            st.probe[i] = res.compileError ? { points: [], stopped: `${sol.label}: ${res.compileError.message}` } : res;
+          }
+        } catch (e) { st.probe[i] = { points: (st.probe[i] && st.probe[i].points) || [], stopped: `${sol.label}: ${e.message}` }; }
+        drawProbe();
+      }
+    } finally { btn.disabled = false; btn.textContent = '⚡ Measure growth'; }
+    if (st.runs[st.active]) renderStats(st.runs[st.active]);
+  }
+  $('probeBtn').onclick = measure;
+  $('metricSeg').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    st.metric = b.dataset.m;
+    [...$('metricSeg').querySelectorAll('button')].forEach(x => x.classList.toggle('on', x === b));
+    drawProbe();
+  });
+  $('logY').onchange = drawProbe;
+
+  function drawProbe() {
+    const m = st.metric;
+    const label = { ops: 'operations (steps)', ms: 'time (ms)', mem: 'extra memory (cells)' }[m];
+    const sols = st.sols.map((s, i) => s && st.probe[i] ? { s, i, p: st.probe[i] } : null).filter(Boolean);
+    const series = sols.map(({ s, i, p }) => ({ name: s.label, color: COLORS[i], points: p.points.map(q => ({ x: q.n, y: q[m] })) }));
+    DSAComplexity.chart($('chart'), series, { yLabel: label, logY: $('logY').checked });
+    $('legend').innerHTML = sols.map(({ s, i }) => `<span><i style="background:${COLORS[i]}"></i>${esc(s.label)}</span>`).join('');
+
+    const fitBox = [];
+    sols.forEach(({ s, i, p }) => {
+      const t = DSAComplexity.fit(p.points.map(q => ({ n: q.n, y: q.ops })));
+      const sp = DSAComplexity.fit(p.points.map(q => ({ n: q.n, y: q.mem })), { exp: false, nlogn: false });
+      const usesSort = /\.sort\s*\(|\bsort\s*\(|Arrays\.sort|Collections\.sort|stable_sort|sorted\s*\(/.test(code(s));
+      const warn = (p.stopped ? `<div class="warn">${esc(p.stopped)}</div>` : '') +
+        (usesSort ? '<div class="warn">Note: this code calls a built-in sort, which counts as one step. The real cost has an extra O(n log n) term — see the Real time metric.</div>' : '');
+      fitBox.push(`<div class="verdict" style="border-color:${COLORS[i]}"><div class="vt">${esc(s.label)}</div>` +
+        `<div class="vrow"><span>Time</span><b>${t ? t.label : '—'}</b></div>` +
+        `<div class="vrow"><span>Space</span><b>${sp ? sp.label : '—'}</b></div>${warn}</div>`);
+    });
+    $('verdicts').innerHTML = fitBox.join('');
+
+    const ns = [...new Set(sols.flatMap(({ p }) => p.points.map(q => q.n)))].sort((a, b) => a - b);
+    const cell = (p, n, k) => { const q = p.points.find(x => x.n === n); if (!q) return '<td class="na">—</td>'; const v = q[k]; return `<td>${v == null ? '—' : k === 'ms' ? (v < 0.001 ? '<0.001' : v < 0.01 ? '<0.01' : v.toFixed(v < 1 ? 3 : 2)) : Number(v).toLocaleString()}</td>`; };
+    let html = '<tr><th>n</th>' + sols.map(({ s, i }) => `<th colspan="3" style="color:${COLORS[i]}">${esc(s.label)}</th>`).join('') + '</tr>';
+    html += '<tr class="sub"><th></th>' + sols.map(() => '<th>steps</th><th>ms</th><th>memory</th>').join('') + '</tr>';
+    ns.forEach(n => { html += `<tr><td>${n}</td>` + sols.map(({ p }) => cell(p, n, 'ops') + cell(p, n, 'ms') + cell(p, n, 'mem')).join('') + '</tr>'; });
+    $('probeTable').innerHTML = html;
+
+    if (sols.length === 2) {
+      const [a, b] = sols;
+      const bad = a.p.points.find(q => { const o = b.p.points.find(x => x.n === q.n); return o && q.out != null && o.out != null && q.out !== o.out; });
+      const note = bad ? `<div class="warn">Outputs differ at n=${bad.n}. Fine if several answers are valid, otherwise one solution is wrong.</div>` : (a.p.points.length && b.p.points.length ? '<div class="okline">Both solutions returned identical output on every size ✓</div>' : '');
+      $('verdicts').insertAdjacentHTML('beforeend', note);
+    }
+  }
+
+  // ---------------- helper status ----------------
+  async function checkHelper() {
+    const chip = $('helperChip');
+    try {
+      const h = await DSAHelper.health();
+      st.helperOk = true; st.helperInfo = h;
+      const ok = [h.cpp ? 'C++' : null, h.java ? 'Java' : null].filter(Boolean).join(' + ');
+      chip.textContent = 'helper: ' + (ok || 'connected, no compilers'); chip.className = 'chip ' + (ok ? 'ok' : 'bad');
+      chip.title = [h.cpp || 'C++ compiler not found', h.java || 'Java JDK not found'].join('\n');
+    } catch (e) {
+      st.helperOk = false; st.helperInfo = null;
+      chip.textContent = e.auth ? 'helper: token needed' : 'helper: not running'; chip.className = 'chip bad';
+      chip.title = e.auth ? e.message : 'Start it with: node helper/server.js';
+    }
+    renderLangs();
+    renderHelperInfo();
+  }
+  function renderHelperInfo() {
+    const served = !!(window.DSA_HELPER && window.DSA_HELPER.token) || !!window.DSA_BRIDGE;
+    const h = st.helperInfo;
+    $('helperInfo').innerHTML = h
+      ? `Connected. C++: ${esc(h.cpp || 'not found')}<br>Java: ${esc(h.java || 'not found')}`
+      : 'Not connected. JavaScript works without it. For C++ and Java, run <code>node helper/server.js</code> on this computer' + (served ? '.' : ', then paste its token below.');
+    $('tokenRow').classList.toggle('hidden', !!window.DSA_BRIDGE ? false : (window.DSA_HELPER && window.DSA_HELPER.token ? true : false));
+  }
+  $('tokenSave').onclick = async () => {
+    const cfg = { token: $('tokenIn').value.trim(), url: $('urlIn').value.trim().replace(/\/$/, '') };
+    DSAHelper.configure(cfg);
+    await DSAStore.setSettings({ helper: cfg });
+    await checkHelper(); refreshEntry();
+  };
+
+  // ---------------- drawer: saved workspaces + storage ----------------
+  const drawer = $('drawer');
+  $('settingsBtn').onclick = async () => { drawer.classList.toggle('hidden'); if (!drawer.classList.contains('hidden')) { renderHelperInfo(); await renderSaved(); } };
+  $('drawerClose').onclick = () => drawer.classList.add('hidden');
+  const backdrop = $('backdrop');
+  new MutationObserver(() => backdrop.classList.toggle('hidden', drawer.classList.contains('hidden'))).observe(drawer, { attributes: true, attributeFilter: ['class'] });
+  backdrop.onclick = () => drawer.classList.add('hidden');
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') drawer.classList.add('hidden'); });
+  document.addEventListener('click', e => { if (e.target.closest('[data-open=settings]')) $('settingsBtn').click(); });
+  $('themeBtn').onclick = () => { const t = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = t; try { localStorage.setItem('dsa.theme', t); } catch (e) { /* private mode */ } };
+  async function renderSaved() {
+    const list = await DSAStore.list();
+    $('savedList').innerHTML = list.length ? '' : '<div class="empty">Nothing saved yet.</div>';
+    list.forEach(e => {
+      const row = document.createElement('div'); row.className = 'saved';
+      row.innerHTML = `<div class="nm">${esc(e.name)}<div class="meta">${esc(e.sols.map(s => s.label).join(' vs '))} · ${new Date(e.ts).toLocaleDateString()}</div></div><button data-a="load">Load</button><button data-a="del">✕</button>`;
+      row.querySelector('[data-a=load]').onclick = () => loadSaved(e);
+      row.querySelector('[data-a=del]').onclick = async () => { await DSAStore.remove(e.id); renderSaved(); };
+      $('savedList').append(row);
+    });
+    const u = await DSAStore.usage();
+    $('usageBar').style.width = Math.max(1, Math.min(100, u.bytes / u.quota * 100)) + '%';
+    $('usageText').textContent = `${DSAStore.backend}: ${(u.bytes / 1024).toFixed(1)} KB used of ${(u.quota / 1048576).toFixed(0)} MB · ${list.length} saved`;
+  }
+  $('saveBtn').onclick = async () => {
+    const name = $('saveName').value.trim() || cur().label + ' ' + new Date().toLocaleTimeString();
+    await DSAStore.save({ name, lang: st.lang, entry: st.exampleEntry, args: $('args').value, expected: $('expected').value, gen: $('gen').value, sizes: $('sizes').value,
+      sols: st.sols.filter(Boolean).map(s => ({ label: s.label, codes: s.codes, entry: s.entry })) });
+    $('saveName').value = ''; renderSaved();
+  };
+  async function loadSaved(e) {
+    stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = e.entry || null;
+    st.sols = [blankSol(e.sols[0].label, e.sols[0].codes), e.sols[1] ? blankSol(e.sols[1].label, e.sols[1].codes) : null];
+    st.sols.forEach((s, i) => { if (s) s.entry = e.sols[i].entry || {}; });
+    st.lang = e.lang || 'js'; st.active = 0;
+    $('args').value = e.args; $('expected').value = e.expected; $('gen').value = e.gen; $('sizes').value = e.sizes;
+    $('probeOut').classList.add('hidden');
+    leaveView(true); renderLangs(); loadEditor(); renderTabs(); drawer.classList.add('hidden');
+    await refreshEntry();
+  }
+
+  // ---------------- boot ----------------
+  (async function boot() {
+    DSAViz.init({ collections: $('collections'), scalars: $('scalars'), stack: $('stack'), explain: $('explain') });
+    try { const s = await DSAStore.settings(); if (s.helper && s.helper.token) DSAHelper.configure(s.helper); if (s.helper) { $('tokenIn').value = s.helper.token || ''; $('urlIn').value = s.helper.url || 'http://127.0.0.1:7878'; } } catch (e) { /* no saved settings */ }
+    renderLangs();
+    await checkHelper();
+    await loadExample(0);
+    window.__dsa = st;      // handy for debugging in the console
+  })();
+})();

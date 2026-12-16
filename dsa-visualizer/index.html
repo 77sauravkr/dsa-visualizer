@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Run any DSA solution in JavaScript, C++ or Java step by step, count operations and measure time and space complexity.">
+<title>DSA Visualizer — see your code run, step by step</title>
+<link rel="stylesheet" href="css/style.css">
+<!--DSA_CONFIG-->
+<script>try{var t=localStorage.getItem('dsa.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;}catch(e){}</script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">◆</span><span>DSA Visualizer</span><span class="sub">see your code run, step by step</span></div>
+  <div class="top-r">
+    <label class="sel-l">Example
+      <select id="exampleSel"></select>
+    </label>
+    <span class="chip" id="helperChip" title="Local helper that runs C++ and Java">helper: …</span>
+    <button id="themeBtn" class="icon-btn" title="Switch light / dark theme" aria-label="Switch theme">◐</button>
+    <button id="settingsBtn" title="Saved solutions, helper, storage">Saved &amp; settings</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- LEFT: code + input -->
+  <section class="panel code-panel">
+    <div class="panel-h"><h2><span class="num">1</span>Your solution</h2><span class="hint">Edit the code, or pick an example above</span></div>
+    <div class="tabs-row"><div class="tabs" id="tabs"></div>
+      <div class="langs" id="langs" role="group" aria-label="Language"></div></div>
+    <div class="code-wrap">
+      <div class="editor" id="editorBox">
+        <pre class="gutter" id="gutter" aria-hidden="true"></pre>
+        <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Solution code"></textarea>
+      </div>
+      <div class="codeview hidden" id="codeView" aria-label="Running code"></div>
+    </div>
+    <div class="err hidden" id="codeErr"></div>
+    <div class="inputs">
+      <h2><span class="num">2</span>Input</h2>
+      <div class="row">
+        <label>Function <select id="entrySel"></select></label>
+        <label class="grow">Expected output <input id="expected" placeholder="optional, e.g. [4, 5]" spellcheck="false"></label>
+      </div>
+      <label>Input — one JS value per line (one line per argument)
+        <textarea id="args" rows="3" spellcheck="false"></textarea>
+      </label>
+      <div class="row btns">
+        <button id="runBtn" class="primary">▶ Visualize</button>
+        <button id="editBtn" class="hidden">✎ Edit code</button>
+        <span class="hint">JavaScript runs in your browser. No API needed.</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: stage -->
+  <section class="panel stage-panel">
+    <div class="stage-h">
+      <h2><span class="num">3</span>Execution</h2>
+      <div class="stepinfo" id="stepInfo">no run yet</div>
+    </div>
+    <div class="stage" id="stage">
+      <div class="placeholder" id="placeholder">
+        <div class="ph-big">See your code run, step by step</div>
+        <ol class="steps">
+          <li><span><b>Pick an example</b> at the top, or paste your own code</span></li>
+          <li><span>Press <b>▶ Visualize</b></span></li>
+          <li><span>Step with <kbd>←</kbd> <kbd>→</kbd> or press <kbd>Space</kbd> to play</span></li>
+        </ol>
+        <p class="ph-note">JavaScript works instantly. For C++ and Java, <button class="linklike" data-open="settings">connect the local helper</button>.</p>
+      </div>
+      <div class="viz hidden" id="viz">
+        <div class="explain" id="explain"></div>
+        <div class="box"><div class="box-h">Variables</div><div class="vars" id="scalars"></div></div>
+        <div id="collections" class="collections"></div>
+        <div class="box"><div class="box-h">Call stack</div><div class="stack" id="stack"></div></div>
+      </div>
+    </div>
+    <div class="banner hidden" id="banner"></div>
+    <div class="controls">
+      <button id="bFirst" title="First step (Home)" aria-label="First step">⏮</button>
+      <button id="bPrev" title="Back (←)" aria-label="Previous step">◀</button>
+      <button id="bPlay" class="primary" title="Play / pause (Space)" aria-label="Play or pause">▶</button>
+      <button id="bNext" title="Forward (→)" aria-label="Next step">▶▶</button>
+      <button id="bLast" title="Last step (End)" aria-label="Last step">⏭</button>
+      <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Step">
+      <label class="speed">Slow<input type="range" id="speed" min="1" max="30" value="4" aria-label="Speed">Fast</label>
+    </div>
+    <div class="logs hidden" id="logs"></div>
+  </section>
+
+  <!-- STATS -->
+  <section class="panel stats-panel">
+    <h2><span class="num">4</span>What did it cost?</h2>
+    <div class="cards" id="stats"><div class="empty">Run a visualization to see operation counts, memory and time.</div></div>
+  </section>
+
+  <!-- COMPLEXITY / COMPARE -->
+  <section class="panel probe-panel">
+    <div class="stage-h">
+      <h2><span class="num">5</span>Complexity &amp; compare</h2>
+      <div class="hint">Runs each solution on growing inputs and works out its Big-O. Add a second solution to compare.</div>
+    </div>
+    <div class="probe-in">
+      <label class="grow">Input generator for size <code>n</code> (returns the argument list)
+        <input id="gen" spellcheck="false">
+      </label>
+      <label>Sizes <input id="sizes" spellcheck="false"></label>
+      <button id="probeBtn" class="primary">⚡ Measure growth</button>
+    </div>
+    <div class="probe-out hidden" id="probeOut">
+      <div class="seg" id="metricSeg">
+        <button data-m="ops" class="on">Operations</button>
+        <button data-m="ms">Real time</button>
+        <button data-m="mem">Extra memory</button>
+        <label class="chk"><input type="checkbox" id="logY"> log scale</label>
+      </div>
+      <div class="verdicts" id="verdicts"></div>
+      <div class="chart" id="chart"></div>
+      <div class="legend" id="legend"></div>
+      <div class="table-wrap"><table id="probeTable"></table></div>
+    </div>
+  </section>
+</main>
+
+<div class="backdrop hidden" id="backdrop"></div>
+<aside class="drawer hidden" id="drawer" aria-label="Saved solutions and settings">
+  <div class="drawer-h"><h2>Saved &amp; settings</h2><button id="drawerClose" class="icon-btn" aria-label="Close">✕</button></div>
+  <section>
+    <h3>Save this workspace</h3>
+    <div class="row"><input id="saveName" placeholder="name, e.g. Two Sum" spellcheck="false" class="grow"><button id="saveBtn" class="primary">Save</button></div>
+    <div id="savedList" class="saved-list"></div>
+    <div class="usage"><div class="bar"><i id="usageBar"></i></div><div id="usageText" class="hint"></div></div>
+  </section>
+  <section>
+    <h3>C++ / Java helper</h3>
+    <p class="hint" id="helperInfo"></p>
+    <div id="tokenRow" class="hidden">
+      <label>Helper token <input id="tokenIn" placeholder="paste the token printed by the helper" spellcheck="false"></label>
+      <label>Helper URL <input id="urlIn" value="http://127.0.0.1:7878" spellcheck="false"></label>
+      <button id="tokenSave">Connect</button>
+    </div>
+  </section>
+</aside>
+
+<footer>Counts are measured by instrumenting your code, not guessed. A call into a library routine such as <code>sort()</code>, <code>includes()</code> or <code>find()</code> counts as one step; the Real time metric shows its true cost. Memory is an estimate (cells held by your variables, input excluded).</footer>
+
+<script src="js/vendor/acorn.js"></script>
+<script src="js/instrument.js"></script>
+<script src="js/runtime.js"></script>
+<script src="js/runner.js"></script>
+<script src="js/complexity.js"></script>
+<script src="js/examples.js"></script>
+<script src="js/viz.js"></script>
+<script src="js/helper.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

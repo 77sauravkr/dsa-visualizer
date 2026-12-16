@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "DSA Visualizer",
+  "version": "0.1.0",
+  "description": "Run any DSA solution (JavaScript, C++, Java) step by step, count operations, and measure time and space complexity. Brute force vs optimal.",
+  "action": { "default_title": "Open DSA Visualizer" },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["storage"],
+  "host_permissions": ["http://127.0.0.1:7878/*"],
+  "sandbox": { "pages": ["sandbox.html"] },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'",
+    "sandbox": "sandbox allow-scripts allow-forms; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; object-src 'self'"
+  },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
+}
