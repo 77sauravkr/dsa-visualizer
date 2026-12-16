@@ -131,13 +131,58 @@ async function fromLeetCode(slug, url) {
   };
 }
 
+
+// ---- GeeksforGeeks (public practice API) ---------------------------------------------------------------------------------
+function gfgSlug(u) {
+  if (!/(^|\.)geeksforgeeks\.org$/i.test(u.hostname)) return null;
+  const m = u.pathname.match(/\/problems\/([a-z0-9-]+)/i);
+  return m ? m[1] : null;
+}
+async function fromGfg(slug, url) {
+  const r = await fetch('https://practiceapi.geeksforgeeks.org/api/latest/problems/' + slug + '/', { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error('GeeksforGeeks answered ' + r.status + '. Check the link.');
+  const q = (await r.json()).results;
+  if (!q) throw new Error('GeeksforGeeks has no such problem.');
+  const text = htmlToText(q.problem_question || '');
+  return {
+    source: 'gfg', title: q.problem_name, difficulty: q.difficulty || q.problem_level_text || '', url, statement: text.slice(0, 6000),
+    entry: '', params: [], returns: '', examples: extractExamples(text), starter: { cpp: '', java: '' }, gen: '',
+    expected: { time: q.expected_time_complexity || '', space: q.expected_auxiliary_space || '' },
+    note: 'GeeksforGeeks does not publish starter code or the function name, so write or paste your solution; the input is filled from the first example.'
+  };
+}
+
+// ---- Coding Ninjas / Naukri Code360 (public problem API) ---------------------------------------------------------------
+function ninjaSlug(u) {
+  if (!/(^|\.)(naukri\.com|codingninjas\.com)$/i.test(u.hostname)) return null;
+  const m = u.pathname.match(/\/problems\/([a-z0-9_-]+)/i);
+  return m ? m[1] : null;
+}
+async function fromNinjas(slug, url) {
+  const r = await fetch('https://api.codingninjas.com/api/v3/public_section/problem_detail?slug=' + encodeURIComponent(slug), { headers: { 'user-agent': UA }, signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error('Coding Ninjas answered ' + r.status + '. Check the link.');
+  const p = (((await r.json()).data || {}).offerable || {}).problem;
+  if (!p) throw new Error('Coding Ninjas has no such problem.');
+  const sample = htmlToText(p.sample_testcase || '');
+  const examples = []; const re = /Sample Input\s*\d*\s*:?\s*\n([\s\S]*?)\n\s*Sample Output\s*\d*\s*:?\s*\n([\s\S]*?)(?=\n\s*(?:Explanation|Sample Input|Constraints)|$)/gi; let m;
+  while ((m = re.exec(sample)) && examples.length < 6) examples.push({ args: [], stdin: m[1].trim(), expected: m[2].trim().replace(/\n+/g, ' ') });
+  return {
+    source: 'ninjas', title: p.name, difficulty: p.difficulty ? p.difficulty[0] + p.difficulty.slice(1).toLowerCase() : '', url,
+    statement: (htmlToText(p.description || '') + '\n\n' + sample).slice(0, 6000), entry: '', params: [], returns: '', examples,
+    starter: { cpp: '', java: '' }, gen: '', topics: p.practice_topics || [],
+    note: 'Coding Ninjas samples are written as keyboard input (n, then the numbers). They are converted to your function\'s arguments when you press Visualize.'
+  };
+}
+
 async function fetchProblem(url, opts = {}) {
   let u;
   try { u = new URL(String(url).trim()); } catch (e) { throw new Error('That is not a valid link.'); }
   if (u.protocol !== 'https:') throw new Error('Only https:// links are supported.');
   const slug = leetSlug(u);
   if (slug) return fromLeetCode(slug, 'https://leetcode.com/problems/' + slug + '/');
-  if (opts.leetcodeOnly) throw new Error('The hosted runner reads LeetCode links only. For other sites, paste the input yourself.');
+  const gs = gfgSlug(u); if (gs) return fromGfg(gs, 'https://www.geeksforgeeks.org/problems/' + gs + '/1');
+  const ns = ninjaSlug(u); if (ns) return fromNinjas(ns, 'https://www.naukri.com/code360/problems/' + ns);
+  if (opts.leetcodeOnly) throw new Error('The online runner reads LeetCode, GeeksforGeeks and Coding Ninjas (Code360) links. For other sites, paste the input yourself.');
   const html = await getPage(u.href);
   const title = ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || u.hostname).replace(/\s+/g, ' ').trim();
   const text = htmlToText(html);

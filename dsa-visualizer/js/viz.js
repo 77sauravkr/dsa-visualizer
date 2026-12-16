@@ -210,6 +210,114 @@
     if (!items.length) { if (!empty) body.append(el('div', 'empty', 'empty')); } else if (empty) empty.remove();
   }
 
+
+  // ---------- picture layouts: linked list, binary tree, graph ----------
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const svgEl = (tag, attrs, text) => { const e = document.createElementNS(SVGNS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+  const diagramBox = (c, cls) => { const body = c.querySelector('.card-b'); let b = body.querySelector('.' + cls); if (!b) { b = el('div', cls); body.append(b); } return b; };
+
+  function renderList(c, name, val, prev) {
+    const box = diagramBox(c, 'lst');
+    const pv = prev && prev.t === 'a' ? prev.v : [];
+    const html = val.v.map((x, i) => {
+      const changed = !(i < pv.length && same(pv[i], x));
+      return `<span class="ln${changed && prev ? ' wr' : ''}"><span class="lv">${esc(fmt(x, true))}</span><span class="lp"></span></span><span class="la">→</span>`;
+    }).join('') + '<span class="lnull">null</span>' + (val.n > val.v.length ? `<span class="more-inline">+${val.n - val.v.length} more</span>` : '');
+    box.innerHTML = val.v.length ? `<span class="lhead">head</span><span class="la">→</span>` + html : '<span class="lnull">null (empty list)</span>';
+  }
+
+  // level-order with nulls -> nodes {v, l, r, depth, path}
+  function buildTree(arr) {
+    if (!arr.length || arr[0] === null) return null;
+    const mk = (v, path, depth) => ({ v, path, depth, l: null, r: null });
+    const root = mk(arr[0], '', 0), q = [root]; let i = 1;
+    while (q.length && i < arr.length) {
+      const n = q.shift();
+      if (i < arr.length) { const x = arr[i++]; if (x !== null) { n.l = mk(x, n.path + 'L', n.depth + 1); q.push(n.l); } }
+      if (i < arr.length) { const x = arr[i++]; if (x !== null) { n.r = mk(x, n.path + 'R', n.depth + 1); q.push(n.r); } }
+    }
+    return root;
+  }
+  function renderTree(c, name, val, prev, vars) {
+    const box = diagramBox(c, 'tre');
+    const root = buildTree(val.v);
+    if (!root) { box.innerHTML = '<span class="lnull">null (empty tree)</span>'; return; }
+    const old = new Map(); const po = prev && prev.t === 'a' && prev.c === 'tree' ? buildTree(prev.v) : null;
+    (function walk(n) { if (!n) return; old.set(n.path, n.v); walk(n.l); walk(n.r); })(po);
+    const nodes = []; let xi = 0, maxD = 0;
+    (function layout(n) { if (!n) return; layout(n.l); n.x = xi++; nodes.push(n); maxD = Math.max(maxD, n.depth); layout(n.r); })(root);
+    const GX = 44, GY = 58, R = 17;
+    const W = Math.max(xi * GX, GX) + 10, H = (maxD + 1) * GY + 10;
+    const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, width: W, height: H, class: 'treesvg' });
+    const pos = n => [n.x * GX + GX / 2 + 5, n.depth * GY + R + 6];
+    nodes.forEach(n => [n.l, n.r].forEach(ch => { if (ch) { const [x1, y1] = pos(n), [x2, y2] = pos(ch); svg.append(svgEl('line', { x1, y1, x2, y2, class: 'edge' })); } }));
+    nodes.forEach(n => {
+      const [x, y] = pos(n);
+      const changed = po && !(old.has(n.path) && same(old.get(n.path), n.v));
+      svg.append(svgEl('circle', { cx: x, cy: y, r: R, class: 'nd' + (changed ? ' wr' : '') }));
+      svg.append(svgEl('text', { x, y: y + 4.5, 'text-anchor': 'middle', class: 'nt' }, fmt(n.v)));
+    });
+    box.replaceChildren(svg);
+    if (val.n > val.v.length) box.append(el('div', 'more', '+ more nodes not shown'));
+  }
+
+  // ----- graph: adjacency list, adjacency matrix or edge list, found by variable name + shape
+  const EDGE_NAME = /edge|connection|road|flight|prerequisite|pairs|times|relation|trust|link/i;
+  const ADJ_NAME = /^(graph|adj|adjlist|adjacency|g|gr|neighbors|neighbours|nbrs|tree)$|adj|graph/i;
+  const VISIT_NAME = /^(vis|visited|seen|done|color|colour|state|inqueue)$/i;
+  const CUR_NAME = /^(node|u|v|cur|curr|current|src|source|start|s|city|vertex|x|nxt|nei|neighbor|neighbour|child)$/i;
+  function graphOf(name, val) {
+    if (!val || val.t !== 'a' || !val.v.length || !(val.v[0] && val.v[0].t === 'a') || val.v.length > 40) return null;
+    const rows = val.v.map(r => (r && r.v) || []);
+    if (!rows.every(r => r.every(x => typeof x === 'number' && Number.isInteger(x) && x >= 0))) return null;
+    const n = rows.length;
+    if (EDGE_NAME.test(name) && rows.every(r => r.length === 2 || r.length === 3)) {
+      const mx = Math.max(...rows.map(r => Math.max(r[0], r[1])));
+      if (mx > 40) return null;
+      return { n: mx + 1, edges: rows.map(r => [r[0], r[1], r[2]]), directed: false, kind: 'edge list' };
+    }
+    if (ADJ_NAME.test(name)) {
+      const square = rows.every(r => r.length === n) && rows.every(r => r.every(x => x <= 1)) && n > 1;
+      if (square) { const e = []; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (rows[i][j]) e.push([i, j]); return { n, edges: e, directed: !e.every(([a, b]) => rows[b][a]), kind: 'adjacency matrix' }; }
+      if (rows.every(r => r.every(x => x < n))) {
+        const e = []; rows.forEach((r, i) => r.forEach(j => e.push([i, j])));
+        const set = new Set(e.map(([a, b]) => a + ',' + b));
+        return { n, edges: e, directed: !e.every(([a, b]) => set.has(b + ',' + a)), kind: 'adjacency list' };
+      }
+    }
+    return null;
+  }
+  function renderGraph(c, g, vars) {
+    const box = diagramBox(c, 'gra');
+    const R = 17, S = Math.max(150, Math.min(260, g.n * 22)), cx = S + 10, cy = S + 10;
+    const pts = Array.from({ length: g.n }, (_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / g.n; return [cx + S * Math.cos(a) * 0.9, cy + S * Math.sin(a) * 0.9]; });
+    const svg = svgEl('svg', { viewBox: `0 0 ${cx * 2} ${cy * 2}`, width: Math.min(cx * 2, 520), class: 'graphsvg' });
+    svg.append((() => { const d = svgEl('defs', {}); const m = svgEl('marker', { id: 'arw', viewBox: '0 0 10 10', refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }); m.append(svgEl('path', { d: 'M0 0L10 5L0 10z', class: 'arrowhead' })); d.append(m); return d; })());
+    const seenE = new Set();
+    g.edges.forEach(([a, b, w]) => {
+      if (a >= g.n || b >= g.n) return;
+      const k = g.directed ? a + '>' + b : Math.min(a, b) + '-' + Math.max(a, b);
+      if (seenE.has(k)) return; seenE.add(k);
+      const [x1, y1] = pts[a], [x2, y2] = pts[b];
+      if (a === b) { svg.append(svgEl('circle', { cx: x1, cy: y1 - R - 6, r: 9, class: 'edge', fill: 'none' })); return; }
+      const d = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / d, uy = (y2 - y1) / d;
+      svg.append(svgEl('line', { x1: x1 + ux * R, y1: y1 + uy * R, x2: x2 - ux * (R + (g.directed ? 2 : 0)), y2: y2 - uy * (R + (g.directed ? 2 : 0)), class: 'edge', ...(g.directed ? { 'marker-end': 'url(#arw)' } : {}) }));
+      if (w !== undefined) svg.append(svgEl('text', { x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 4, 'text-anchor': 'middle', class: 'ew' }, String(w)));
+    });
+    const visited = new Set(), current = new Set();
+    for (const k in vars) {
+      const v = vars[k];
+      if (VISIT_NAME.test(k) && v && v.t === 'a') v.v.forEach((x, i) => { if (x === true || (typeof x === 'number' && x > 0)) visited.add(i); });
+      if (VISIT_NAME.test(k) && v && v.t === 's') v.v.forEach(x => { if (typeof x === 'number') visited.add(x); });
+      if (CUR_NAME.test(k) && typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < g.n) current.add(v);
+    }
+    pts.forEach(([x, y], i) => {
+      svg.append(svgEl('circle', { cx: x, cy: y, r: R, class: 'nd' + (visited.has(i) ? ' vis' : '') + (current.has(i) ? ' cur' : '') }));
+      svg.append(svgEl('text', { x, y: y + 4.5, 'text-anchor': 'middle', class: 'nt' }, String(i)));
+    });
+    box.replaceChildren(svg);
+  }
+
   // ---------- main renderer ----------
   const Viz = {
     init(refs) { this.r = refs; },
@@ -237,9 +345,13 @@
           renderArray(c, name, v, pv ? pv[name] : null, vars, meta, 'str');
         } else if (v && typeof v === 'object' && v.t === 'a') {
           const grid = v.v.length && v.v[0] && v.v[0].t === 'a';
-          const c = card(cols, name, grid ? `2D array · ${v.n}×${v.v[0].n}` : v.c === 'list' ? `linked list · ${v.n} nodes` : v.c === 'tree' ? `binary tree (level order) · ${v.n}` : v.c === 'stack' ? `stack (top first) · ${v.n}` : v.c === 'queue' ? `queue (front first) · ${v.n}` : v.c === 'pq' ? `priority queue · ${v.n}` : `array · ${v.n}`);
+          const c = card(cols, name, grid ? `2D array · ${v.n}×${v.v[0].n}` : v.c === 'list' ? `linked list · ${v.n} nodes` : v.c === 'tree' ? `binary tree · ${v.n} slots` : v.c === 'stack' ? `stack (top first) · ${v.n}` : v.c === 'queue' ? `queue (front first) · ${v.n}` : v.c === 'pq' ? `priority queue · ${v.n}` : `array · ${v.n}`);
           if (grid) renderGrid(c, name, v, pv ? pv[name] : null, vars, meta);
+          else if (v.c === 'list') renderList(c, name, v, pv ? pv[name] : null);
+          else if (v.c === 'tree') renderTree(c, name, v, pv ? pv[name] : null, vars);
           else renderArray(c, name, v, pv ? pv[name] : null, vars, meta, 'arr');
+          const g = grid ? graphOf(name, v) : null;
+          if (g) renderGraph(card(cols, name + ' · graph', `${g.kind} drawn as a ${g.directed ? 'directed' : 'undirected'} graph · ${g.n} nodes`), g, vars);
         } else if (v && typeof v === 'object' && (v.t === 'm' || v.t === 's' || v.t === 'o')) {
           const tag = v.t === 'm' ? `Map · ${v.n}` : v.t === 's' ? `Set · ${v.n}` : `${v.c || 'object'} · ${v.n} keys`;
           const c = card(cols, name, tag);

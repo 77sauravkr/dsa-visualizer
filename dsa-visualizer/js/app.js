@@ -139,7 +139,7 @@
   let probEx = [];
   function setExample(i) {
     const e = probEx[i]; if (!e) return;
-    $('args').value = e.args.join('\n'); $('expected').value = e.expected || '';
+    $('args').value = e.stdin != null ? e.stdin : e.args.join('\n'); $('expected').value = e.stdin != null ? '' : (e.expected || '');
     stop(); st.runs = [null, null]; st.run = null; leaveView(true);
   }
   function renderProblem(p) {
@@ -255,19 +255,35 @@
     if (cur.trim()) out.push(cur.trim());
     return out;
   }
+  const NUM = /^-?\d+(\.\d+)?$/;
+  // Returns the argument literals plus whether the text looked like keyboard input (bare numbers/words, no names or brackets),
+  // which is how Coding Ninjas and many judges print samples.
   function parseArgs(text) {
-    const vals = [];
+    const vals = []; let bare = 0, other = 0;
     for (let line of text.split('\n')) {
       line = line.trim().replace(/^input\s*:\s*/i, '');
       if (!line) continue;
+      const toks = line.split(/\s+/);
+      if (toks.length > 1 && toks.every(t => NUM.test(t))) { vals.push('[' + toks.join(',') + ']'); bare++; continue; }   // "1 2 3" -> array
+      if (NUM.test(line)) { vals.push(line); bare++; continue; }
       for (let part of splitTop(line)) {
+        const named = /^[A-Za-z_]\w*(?:\[\])*\s*=\s*(?!=)/.test(part);
         part = part.replace(/^[A-Za-z_]\w*(?:\[\])*\s*=\s*(?!=)/, '').trim();
-        if (part) vals.push(part);
+        if (part) { vals.push(part); other++; if (!named && !/^[\[{"']/.test(part)) bare++; }
       }
     }
-    return vals.map(v => { try { lit(v); return v; } catch (e) { return JSON.stringify(v.replace(/^["']|["']$/g, '')); } });
+    const lits = vals.map(v => { try { lit(v); return v; } catch (e) { return JSON.stringify(v.replace(/^["']|["']$/g, '')); } });
+    return { lits, stdin: bare > 0 && bare === vals.length };
   }
-  const argTexts = () => parseArgs($('args').value);
+  // keyboard-style input lists the count first ("9" then the 9 numbers); the function may want (arr, n) or (n, arr):
+  // hand arrays to array parameters and scalars to scalar parameters, each in the order they appear
+  const isArrayParam = p => /vector|\[\]|\*|List|Array/.test(p.type || '') || p.array;
+  function orderByParams(lits, fn) {
+    if (!fn || !fn.params || fn.params.length !== lits.length) return lits;
+    const arrs = lits.filter(v => v.startsWith('[')), sc = lits.filter(v => !v.startsWith('['));
+    if (fn.params.filter(isArrayParam).length !== arrs.length) return lits;
+    return fn.params.map(p => isArrayParam(p) ? arrs.shift() : sc.shift());
+  }
 
   async function visualize() {
     const sol = cur(), lang = st.lang;
@@ -279,7 +295,11 @@
       if (!entry) { showErr(msg || 'No function found in your ' + (lang === 'cpp' ? 'C++' : 'Java') + ' code. Write a function (or a class Solution method) that takes the input and returns the answer.'); return; }
       const src = code(sol);
       let args;
-      try { args = argTexts().map(lit); } catch (e) { showErr('Could not read the input: ' + e.message); return; }
+      try {
+        const pa = parseArgs($('args').value);
+        const fn = ((sol.meta[lang] || {}).functions || []).find(f => f.name === entry);
+        args = (pa.stdin ? orderByParams(pa.lits, fn) : pa.lits).map(lit);
+      } catch (e) { showErr('Could not read the input: ' + e.message); return; }
       btn.textContent = HOSTED && !DSAHelper.cfg.token ? 'Compiling… (new code takes ~20 s online)' : 'Compiling…';
       const result = await DSAHelper.run({ lang, code: src, entry, args, mode: 'trace', timeRaw: true });
       if (result.compileError) { showErr((lang === 'cpp' ? 'C++' : 'Java') + ' compile error — ' + result.compileError.message); return; }

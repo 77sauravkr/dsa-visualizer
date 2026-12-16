@@ -245,16 +245,22 @@ size_t cells_tree(TreeNode* p) { size_t c = 0; std::vector<TreeNode*> st{p}; whi
 function buildDriver(entry) {
   const ps = entry.params;
   const types = ps.map(p => p.type + '*'.repeat(p.ptr));
-  const conv = ps.map((p, i) => `auto a${i} = dsa::from<${types[i]}>(args[${i}]);`).join(' ');
+  // C arrays and raw pointers to numbers ("int arr[]", "int* a") are backed by a vector the driver owns
+  const PRIM = /^(?:unsigned\s+|signed\s+)?(?:int|long|long long|short|double|float|bool|size_t|int64_t|int32_t|uint64_t|uint32_t)$/;
+  const raw = ps.map(p => PRIM.test(p.type.trim()) && ((p.array && p.ptr === 0) || p.ptr === 1));
+  const v = i => (raw[i] ? 'buf' + i : 'a' + i);
+  const conv = ps.map((p, i) => raw[i]
+    ? `auto buf${i} = dsa::from<std::vector<${p.type}>>(args[${i}]); ${p.type}* a${i} = buf${i}.data();`
+    : `auto a${i} = dsa::from<${types[i]}>(args[${i}]);`).join(' ');
   const callArgs = ps.map((p, i) => p.rref ? `std::move(a${i})` : `a${i}`).join(', ');
   const ctor = entry.cls ? `${entry.cls} obj;` : '';
   const call = (entry.cls ? `obj.${entry.name}(${callArgs})` : `${entry.name}(${callArgs})`);
   const isVoid = entry.ret.trim() === 'void';
   const check = `if (args.size() < ${ps.length}) throw std::runtime_error("this function takes ${ps.length} argument(s) but ${'"'} + std::to_string(args.size()) + ${'"'} were given");`;
-  const afterSer = `after = "["; ${ps.map((p, i) => `${i ? 'after += ","; ' : ''}dsa::ser(after, a${i}, 0);`).join(' ')} after += "]";`;
-  const baseline = ps.length ? `dsa::set_baseline(dsa::cells_sum(${ps.map((_, i) => 'a' + i).join(', ')}));` : '';
+  const afterSer = `after = "["; ${ps.map((p, i) => `${i ? 'after += ","; ' : ''}dsa::ser(after, ${v(i)}, 0);`).join(' ')} after += "]";`;
+  const baseline = ps.length ? `dsa::set_baseline(dsa::cells_sum(${ps.map((_, i) => v(i)).join(', ')}));` : '';
   const callStmt = isVoid ? `${ctor} ${call};` : `${ctor} auto r = ${call};`;
-  const resSer = isVoid ? (ps.length ? 'dsa::ser(res, a0, 0);' : 'res = "{\\"t\\":\\"u\\"}";') : 'dsa::ser(res, r, 0);';
+  const resSer = isVoid ? (ps.length ? `dsa::ser(res, ${v(0)}, 0);` : 'res = "{\\"t\\":\\"u\\"}";') : 'dsa::ser(res, r, 0);';
   return `
 static void dsa_run(const std::vector<dsa::J>& args, bool ser, std::string& res, std::string& after) {
   ${check}

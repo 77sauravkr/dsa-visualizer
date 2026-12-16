@@ -11,6 +11,8 @@ const NATIVE = path.join(__dirname, '../native');
 // Hosted mode (DSA_PUBLIC=1): the service runs strangers' code, so children get a scrubbed environment and hard resource limits.
 const PUBLIC = process.env.DSA_PUBLIC === '1';
 const CACHE = process.env.DSA_CACHE || path.join(os.homedir(), '.dsa-helper', 'cache');
+// Optimisation level for compiled C++. The hosted runner has very little CPU, and -O0 compiles several times faster.
+const OPT = process.env.DSA_OPT || (PUBLIC ? '-O0' : '-O2');
 const CHILD_ENV = PUBLIC ? { PATH: process.env.PATH, HOME: os.tmpdir(), LANG: 'C.UTF-8', TMPDIR: os.tmpdir() } : process.env;
 fs.mkdirSync(CACHE, { recursive: true });
 
@@ -64,13 +66,13 @@ function ensurePch() {
   if (pchPromise) return pchPromise;
   pchPromise = (async () => {
     const src = fs.readFileSync(path.join(NATIVE, 'dsa.h'), 'utf8') + fs.readFileSync(path.join(NATIVE, 'shim/bits/stdc++.h'), 'utf8');
-    const dir = path.join(CACHE, 'pch-' + hash(src));
+    const dir = path.join(CACHE, 'pch-' + hash(src + OPT));
     if (!fs.existsSync(path.join(dir, 'dsa.h.pch'))) {
       fs.rmSync(dir, { recursive: true, force: true });
       fs.mkdirSync(path.join(dir, 'shim/bits'), { recursive: true });
       fs.copyFileSync(path.join(NATIVE, 'dsa.h'), path.join(dir, 'dsa.h'));
       fs.copyFileSync(path.join(NATIVE, 'shim/bits/stdc++.h'), path.join(dir, 'shim/bits/stdc++.h'));
-      const r = await sh('clang++', ['-std=c++17', '-O2', '-w', '-I', dir, '-I', path.join(dir, 'shim'), '-x', 'c++-header', path.join(dir, 'dsa.h'), '-o', path.join(dir, 'dsa.h.pch')], { cwd: dir, timeout: 180000 });
+      const r = await sh('clang++', ['-std=c++17', OPT, '-w', '-I', dir, '-I', path.join(dir, 'shim'), '-x', 'c++-header', path.join(dir, 'dsa.h'), '-o', path.join(dir, 'dsa.h.pch')], { cwd: dir, timeout: 180000 });
       if (r.code !== 0) return { dir, ok: false };
     }
     return { dir, ok: true };
@@ -82,7 +84,7 @@ function ensurePch() {
 async function prepare(lang, code, entry, instrument) {
   if (lang === 'cpp') {
     const built = await buildCpp(code, entry, instrument);
-    const dir = path.join(CACHE, 'cpp-' + hash(RUNTIME_VERSION + built.source));
+    const dir = path.join(CACHE, 'cpp-' + hash(RUNTIME_VERSION + OPT + built.source));
     const bin = path.join(dir, 'prog');
     if (fs.existsSync(bin)) { try { fs.utimesSync(dir, new Date(), new Date()); } catch (e) { /* ignore */ } }
     if (!fs.existsSync(bin)) {
@@ -90,7 +92,7 @@ async function prepare(lang, code, entry, instrument) {
       fs.writeFileSync(path.join(dir, 'src.cpp'), built.source);
       const pch = await ensurePch();
       const inc = pch.ok ? pch.dir : NATIVE;
-      const flags = ['-std=c++17', '-O2', '-w', '-I', inc, '-I', path.join(inc, 'shim')].concat(pch.ok ? ['-include', path.join(inc, 'dsa.h')] : []);
+      const flags = ['-std=c++17', OPT, '-w', '-I', inc, '-I', path.join(inc, 'shim')].concat(pch.ok ? ['-include', path.join(inc, 'dsa.h')] : []);
       const r = await sh('clang++', flags.concat(['-o', bin, path.join(dir, 'src.cpp')]), { cwd: dir, timeout: 120000 });
       if (r.code !== 0) { fs.rmSync(dir, { recursive: true, force: true }); throw Object.assign(new Error(cppError(r.err).message), { compile: true, line: cppError(r.err).line }); }
     }
@@ -152,7 +154,7 @@ async function runPrepared(prep, o) {
 async function run(o) {
   const inst = await prepare(o.lang, o.code, o.entry, true);
   const res = await runPrepared(inst, { mode: o.mode || 'trace', maxTrace: o.maxTrace, maxOps: o.maxOps, argsJson: JSON.stringify(o.args), timeLimit: o.timeLimit });
-  if (o.timeRaw && !res.error) {
+  if (o.timeRaw && !res.error && !PUBLIC) {   // hosted: skip the second (uninstrumented) compile, it doubles the wait
     try {
       const raw = await prepare(o.lang, o.code, o.entry, false);
       const rr = await runPrepared(raw, { mode: 'count', argsJson: JSON.stringify(o.args), time: true, timeLimit: 8000 });

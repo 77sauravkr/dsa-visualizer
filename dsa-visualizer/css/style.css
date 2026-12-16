@@ -259,3 +259,36 @@ footer { max-width: 1680px; margin: 0 auto; padding: 16px 24px 36px; color: var(
 .probinfo select { width: auto; }
 .probinfo details summary { cursor: pointer; color: var(--muted); }
 .probinfo details pre { white-space: pre-wrap; max-height: 220px; overflow: auto; margin: 8px 0 0; font: inherit; font-size: 13px; }
+
+/* ---------- picture layouts ---------- */
+.lst { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 2px; padding: 4px 2px; }
+.ln { display: inline-flex; border: 1.5px solid var(--border-strong, var(--border)); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.ln .lv { padding: 6px 12px; font: 600 14px var(--mono, ui-monospace, monospace); }
+.ln .lp { width: 18px; border-left: 1.5px solid var(--border-strong, var(--border)); background: var(--accent-soft); position: relative; }
+.ln .lp::after { content: ''; position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.ln.wr { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.la { color: var(--muted); padding: 0 4px; }
+.lhead, .lnull, .more-inline { font: 600 12px var(--mono, ui-monospace, monospace); color: var(--muted); }
+.lhead { background: var(--accent-soft); color: var(--accent); padding: 3px 8px; border-radius: 6px; }
+.tre, .gra { overflow: auto; text-align: center; }
+.treesvg, .graphsvg { max-width: 100%; height: auto; }
+svg .edge { stroke: var(--muted); stroke-width: 1.6; opacity: .7; }
+svg .arrowhead { fill: var(--muted); }
+svg .nd { fill: var(--surface); stroke: var(--border-strong, var(--muted)); stroke-width: 1.8; transition: fill .2s, stroke .2s; }
+svg .nd.wr, svg .nd.cur { stroke: var(--accent); fill: var(--accent-soft); stroke-width: 2.6; }
+svg .nd.vis { fill: #bbf7d0; stroke: #16a34a; }
+[data-theme=dark] svg .nd.vis { fill: #14532d; stroke: #4ade80; }
+svg .nt { fill: var(--text); font: 600 13px var(--mono, ui-monospace, monospace); }
+svg .ew { fill: var(--muted); font: 11px var(--mono, ui-monospace, monospace); }
+
+/* ---------- alignment fixes ---------- */
+select, input:not([type=range]):not([type=checkbox]) { height: 38px; box-sizing: border-box; }
+select { min-width: 170px; appearance: auto; }
+.inputs .row { align-items: flex-end; }
+.inputs .row > label { min-width: 0; }
+.inputs .row > label:first-child { flex: 0 0 200px; }
+.probe-in > label { flex: 1 1 240px; }
+.probe-in > label:nth-child(2) { flex: 0 1 220px; }
+.top-r { justify-content: flex-end; }
+.top-r select { min-width: 0; width: 300px; max-width: 34vw; }
+.panel-h .hint { text-align: right; }

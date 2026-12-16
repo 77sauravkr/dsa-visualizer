@@ -47,3 +47,19 @@ The UI does not know which language produced a trace.
 - Count library calls (`sort`) as n log n
 - Python via Pyodide
 - LeetCode content script (read the code from the page)
+
+## Roadmap (agreed with the user, Dec 2026)
+
+Done: LeetCode / GeeksforGeeks / Coding Ninjas link fetch, keyboard-style input -> arguments, C arrays and raw pointers as
+parameters, linked-list / binary-tree / graph pictures chosen from the data, hosted runner at -O0 without the second compile.
+
+Next, in this order:
+1. Class-design problems (LRU Cache, MinStack, Trie): input is `["LRUCache","put","get"]` + `[[2],[1,1],[1]]`; the driver builds the
+   object from the constructor signature and calls each method by name with arguments parsed from that method's own signature.
+2. Whole programs that read `cin` / `Scanner` (Coding Ninjas multi-test samples): run `main` with the input text as stdin, trace
+   the statements inside it.
+3. Python: server-side `sys.settrace` tracer producing the same step format; add `python3` to the Dockerfile.
+4. Brute force vs optimal side by side: both runs on one scrubber, matching steps highlighted.
+5. Count `sort()` / `std::sort` as n log n steps instead of one.
+6. Share link (code + input in the URL hash) and "(cached)" badge on repeat runs.
+7. UI redesign: wait for the user to pick one of the three layouts (workbench, focus, guided steps).
