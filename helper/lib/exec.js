@@ -66,13 +66,13 @@ function ensurePch() {
   if (pchPromise) return pchPromise;
   pchPromise = (async () => {
     const src = fs.readFileSync(path.join(NATIVE, 'dsa.h'), 'utf8') + fs.readFileSync(path.join(NATIVE, 'shim/bits/stdc++.h'), 'utf8');
-    const dir = path.join(CACHE, 'pch-' + hash(src + OPT));
+    const dir = path.join(CACHE, 'pch-' + hash(src + OPT + 'nsr'));
     if (!fs.existsSync(path.join(dir, 'dsa.h.pch'))) {
       fs.rmSync(dir, { recursive: true, force: true });
       fs.mkdirSync(path.join(dir, 'shim/bits'), { recursive: true });
       fs.copyFileSync(path.join(NATIVE, 'dsa.h'), path.join(dir, 'dsa.h'));
       fs.copyFileSync(path.join(NATIVE, 'shim/bits/stdc++.h'), path.join(dir, 'shim/bits/stdc++.h'));
-      const r = await sh('clang++', ['-std=c++17', OPT, '-w', '-I', dir, '-I', path.join(dir, 'shim'), '-x', 'c++-header', path.join(dir, 'dsa.h'), '-o', path.join(dir, 'dsa.h.pch')], { cwd: dir, timeout: 180000 });
+      const r = await sh('clang++', ['-std=c++17', OPT, '-fno-strict-return', '-w', '-I', dir, '-I', path.join(dir, 'shim'), '-x', 'c++-header', path.join(dir, 'dsa.h'), '-o', path.join(dir, 'dsa.h.pch')], { cwd: dir, timeout: 180000 });
       if (r.code !== 0) return { dir, ok: false };
     }
     return { dir, ok: true };
@@ -84,7 +84,7 @@ function ensurePch() {
 async function prepare(lang, code, entry, instrument) {
   if (lang === 'cpp') {
     const built = await buildCpp(code, entry, instrument);
-    const dir = path.join(CACHE, 'cpp-' + hash(RUNTIME_VERSION + OPT + built.source));
+    const dir = path.join(CACHE, 'cpp-' + hash(RUNTIME_VERSION + OPT + 'nsr' + built.source));
     const bin = path.join(dir, 'prog');
     if (fs.existsSync(bin)) { try { fs.utimesSync(dir, new Date(), new Date()); } catch (e) { /* ignore */ } }
     if (!fs.existsSync(bin)) {
@@ -92,7 +92,7 @@ async function prepare(lang, code, entry, instrument) {
       fs.writeFileSync(path.join(dir, 'src.cpp'), built.source);
       const pch = await ensurePch();
       const inc = pch.ok ? pch.dir : NATIVE;
-      const flags = ['-std=c++17', OPT, '-w', '-I', inc, '-I', path.join(inc, 'shim')].concat(pch.ok ? ['-include', path.join(inc, 'dsa.h')] : []);
+      const flags = ['-std=c++17', OPT, '-fno-strict-return', '-w', '-I', inc, '-I', path.join(inc, 'shim')].concat(pch.ok ? ['-include', path.join(inc, 'dsa.h')] : []);
       const r = await sh('clang++', flags.concat(['-o', bin, path.join(dir, 'src.cpp')]), { cwd: dir, timeout: 120000 });
       if (r.code !== 0) { fs.rmSync(dir, { recursive: true, force: true }); throw Object.assign(new Error(cppError(r.err).message), { compile: true, line: cppError(r.err).line }); }
     }
