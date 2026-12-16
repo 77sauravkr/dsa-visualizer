@@ -407,13 +407,10 @@
     const s = run.result.stats, r = run.result;
     const num = v => Number(v).toLocaleString();
     const ms = r.rawMs != null ? (r.rawMs < 0.001 ? '<0.001' : r.rawMs < 0.01 ? '<0.01' : r.rawMs.toFixed(r.rawMs < 1 ? 3 : 2)) + ' ms' : '—';
-    const rw = s.noRW ? 'n/a' : `${num(s.reads)} / ${num(s.writes)}`;
     const cards = [
       ['Steps executed', num(s.steps), 'statements run — the main operation count'],
       ['Loop iterations', num(s.iters), 'times a loop body started'],
       ['Function calls', num(s.calls), s.calls ? `deepest recursion: ${s.maxDepth}` : 'no calls'],
-      ['Array reads / writes', rw, s.noRW ? 'not tracked' : 'on the input arrays'],
-      ['Map / Set ops', s.noRW ? 'n/a' : num(s.mapOps), s.noRW ? 'not tracked' : 'get · set · has · add · delete'],
       ['Extra memory (est.)', `${num(s.peakAux)} cells`, `≈ ${num(s.peakAux * 8)} bytes beyond the input`],
       ['Real run time', ms, 'plain compiled/uninstrumented code, averaged']
     ];

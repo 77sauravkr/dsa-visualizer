@@ -12,6 +12,10 @@
 <body>
 <header class="top">
   <div class="brand"><span class="logo" aria-hidden="true">◆</span><span>DSA Visualizer</span><span class="sub">see your code run, step by step</span></div>
+  <form class="linkbar top-link" id="probForm">
+    <input id="probUrl" type="url" placeholder="Paste a LeetCode, GeeksforGeeks or Coding Ninjas problem link" spellcheck="false" autocomplete="off" aria-label="Problem link">
+    <button id="probFetch" class="primary" type="submit">Fetch</button>
+  </form>
   <div class="top-r">
     <label class="sel-l">Example
       <select id="exampleSel"></select>
@@ -23,14 +27,23 @@
 </header>
 
 <main class="layout">
-  <!-- LEFT: code + input -->
-  <section class="panel code-panel">
-    <div class="panel-h"><h2><span class="num">1</span>Your solution</h2><span class="hint">Paste a problem link, or pick an example above</span></div>
-    <form class="linkbar" id="probForm">
-      <input id="probUrl" type="url" placeholder="Paste a LeetCode problem link (or any problem page)" spellcheck="false" autocomplete="off" aria-label="Problem link">
-      <button id="probFetch" class="primary" type="submit">Fetch</button>
-    </form>
+  <!-- COLUMN 1: problem + input -->
+  <section class="panel problem-panel">
+    <div class="panel-h"><h2><span class="num">1</span>Problem &amp; input</h2></div>
     <div class="probinfo hidden" id="probInfo"></div>
+    <p class="hint prob-hint">Paste a problem link above to load its statement and examples, or pick an example. You can also type your own input.</p>
+    <div class="inputs">
+      <label>Function <select id="entrySel"></select></label>
+      <label>Input <span class="sub-l">paste it any way: <code>nums = [2,7,11,15], target = 9</code> or one value per line</span>
+        <textarea id="args" rows="4" spellcheck="false"></textarea>
+      </label>
+      <label>Expected output <span class="sub-l">optional</span> <input id="expected" placeholder="e.g. [0, 1]" spellcheck="false"></label>
+    </div>
+  </section>
+
+  <!-- COLUMN 2: code -->
+  <section class="panel code-panel">
+    <div class="panel-h"><h2><span class="num">2</span>Your code</h2><span class="hint">Compiled and run for real. No AI API needed.</span></div>
     <div class="tabs-row"><div class="tabs" id="tabs"></div>
       <div class="langs" id="langs" role="group" aria-label="Language"></div></div>
     <div class="code-wrap">
@@ -41,27 +54,16 @@
       <div class="codeview hidden" id="codeView" aria-label="Running code"></div>
     </div>
     <div class="err hidden" id="codeErr"></div>
-    <div class="inputs">
-      <h2><span class="num">2</span>Input</h2>
-      <div class="row">
-        <label>Function <select id="entrySel"></select></label>
-        <label class="grow">Expected output <input id="expected" placeholder="optional, e.g. [4, 5]" spellcheck="false"></label>
-      </div>
-      <label>Input — paste it any way: <code>nums = [2,7,11,15], target = 9</code> or one value per line
-        <textarea id="args" rows="3" spellcheck="false"></textarea>
-      </label>
-      <div class="row btns">
-        <button id="runBtn" class="primary">▶ Visualize</button>
-        <button id="editBtn" class="hidden">✎ Edit code</button>
-        <span class="hint">Compiled and run for real. No AI API needed.</span>
-      </div>
+    <div class="row btns">
+      <button id="runBtn" class="primary">▶ Visualize</button>
+      <button id="editBtn" class="hidden">✎ Edit code</button>
     </div>
   </section>
 
   <!-- RIGHT: stage -->
   <section class="panel stage-panel">
     <div class="stage-h">
-      <h2><span class="num">3</span>Execution</h2>
+      <h2><span class="num">3</span>Watch it run</h2>
       <div class="stepinfo" id="stepInfo">no run yet</div>
     </div>
     <div class="stage" id="stage">
