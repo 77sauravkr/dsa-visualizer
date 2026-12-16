@@ -58,6 +58,18 @@ public class Trace {
       }
     }
   }
+  // library sorts count as n log n comparisons (the call is still one traced line)
+  static long nlogn(long n) { return n < 2 ? 1 : (long) Math.ceil(n * (Math.log(n) / Math.log(2))); }
+  static void addOps(long c) {
+    steps += c;
+    if (steps > maxOps) throw new Limit("Stopped after " + maxOps + " steps (infinite loop or input too large?)");
+    if (timedOut()) throw new Limit("Time limit reached (infinite loop or input too large?)");
+  }
+  public static void sortCostN(long n) { addOps(nlogn(n)); }
+  public static void sortCost(Object o) {
+    long n = o == null ? 1 : o.getClass().isArray() ? Array.getLength(o) : o instanceof Collection ? ((Collection<?>) o).size() : 1;
+    addOps(nlogn(n));
+  }
   public static void it() {
     iters++;
     if (iters + steps > maxOps * 2) throw new Limit("Stopped after " + maxOps + " steps (infinite loop or input too large?)");

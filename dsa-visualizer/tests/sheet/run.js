@@ -89,7 +89,7 @@ async function testProblem(p) {
             ({ points, stopped } = rt.probe({ code: ins.code, raw: src, entry: p.entry, gen: p.gen, sizes: p.sizes }, null));
           } else ({ points, stopped } = await exec.probe({ lang, code: src, entry: p.entry, runs: p.sizes.map(n => ({ n, args: genFn(n) })) }));
           const fit = Complexity.fit(points.map(q => ({ n: q.n, y: q.ops })));
-          const want = p.complexity[kind];
+          const want = (lang === 'js' && p.complexityJs && p.complexityJs[kind]) || p.complexity[kind];     // the JS reference engine counts a sort as one step
           if (!fit || fit.label !== want) fails.push(`${kind}/${lang}: complexity ${fit ? fit.label : 'n/a'} expected ${want}${stopped ? ' (' + stopped + ')' : ''}`);
         } catch (e) { fails.push(`${kind}/${lang}: probe failed: ${e.message}`); }
       }

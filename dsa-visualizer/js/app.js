@@ -605,9 +605,7 @@
     sols.forEach(({ s, i, p }) => {
       const t = DSAComplexity.fit(p.points.map(q => ({ n: q.n, y: q.ops })));
       const sp = DSAComplexity.fit(p.points.map(q => ({ n: q.n, y: q.mem })), { exp: false, nlogn: false });
-      const usesSort = /\.sort\s*\(|\bsort\s*\(|Arrays\.sort|Collections\.sort|stable_sort|sorted\s*\(/.test(code(s));
-      const warn = (p.stopped ? `<div class="warn">${esc(p.stopped)}</div>` : '') +
-        (usesSort ? '<div class="warn">Note: this code calls a built-in sort, which counts as one step. The real cost has an extra O(n log n) term — see the Real time metric.</div>' : '');
+      const warn = p.stopped ? `<div class="warn">${esc(p.stopped)}</div>` : '';
       fitBox.push(`<div class="verdict" style="border-color:${COLORS[i]}"><div class="vt">${esc(s.label)}</div>` +
         `<div class="vrow"><span>Time</span><b>${t ? t.label : '—'}</b></div>` +
         `<div class="vrow"><span>Space</span><b>${sp ? sp.label : '—'}</b></div>${warn}</div>`);

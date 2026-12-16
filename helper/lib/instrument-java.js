@@ -18,12 +18,27 @@ async function analyzeJava(src, wantInstrument, entryName) {
   const names = () => [...new Set(scopes.flat())];
   const hook = line => { const n = names(); return n.length ? `Trace.s(${line},"${n.join(',')}",new Object[]{${n.join(',')}});` : `Trace.s(${line},"",null);`; };
 
+  // Arrays.sort(..), Collections.sort(..), list.sort(..) as a statement: add the n log n cost before it runs
+  function wrapSort(stmt) {
+    const call = stmt.namedChild(0);
+    if (!call || call.type !== 'method_invocation') return;
+    const name = call.childForFieldName('name'), obj = call.childForFieldName('object'), al = call.childForFieldName('arguments');
+    if (!name || name.text !== 'sort' || !obj || !al) return;
+    const args = []; for (let i = 0; i < al.namedChildCount; i++) args.push(al.namedChild(i));
+    let cost = null;
+    if (obj.text === 'Arrays' || obj.text === 'java.util.Arrays') cost = args.length >= 3 ? `Trace.sortCostN((long)(${args[2].text}) - (long)(${args[1].text}))` : args.length ? `Trace.sortCost(${args[0].text})` : null;
+    else if (obj.text === 'Collections' || obj.text === 'java.util.Collections') cost = args.length ? `Trace.sortCost(${args[0].text})` : null;
+    else cost = `Trace.sortCost(${obj.text})`;
+    if (cost) { ins(stmt.startIndex, `{${cost};`); ins(stmt.endIndex, '}'); }
+  }
+
   function stmtList(block) {
     const local = []; scopes.push(local);
     for (let i = 0; i < block.namedChildCount; i++) {
       const c = block.namedChild(i);
       if (!HOOKABLE.has(c.type)) { if (c.type === 'block') visitStmt(c); continue; }
       ins(c.startIndex, hook(c.startPosition.row + 1));
+      if (c.type === 'expression_statement') wrapSort(c);
       visitStmt(c);
       if (c.type === 'local_variable_declaration') declNames(c, local);
     }

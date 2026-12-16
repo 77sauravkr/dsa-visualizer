@@ -240,6 +240,16 @@ inline string stackIds() {
 inline bool recording() { auto& st = state(); return st.trace && st.stepsJson.size() < st.maxTrace; }
 
 // statement hook: counts, snapshots (first maxTrace steps), samples memory
+// library sorts are not one step: count them as n log n comparisons (the call itself is still a single traced line)
+inline void add_ops(long long c) {
+  auto& st = state(); st.steps += c;
+  if (st.steps > st.maxOps) throw Limit{"Stopped after " + std::to_string(st.maxOps) + " steps (infinite loop or input too large?)"};
+  if (timedOut()) throw Limit{"Time limit reached (infinite loop or input too large?)"};
+}
+inline long long nlogn(long long n) { return n < 2 ? 1 : (long long)std::ceil((double)n * std::log2((double)n)); }
+template <class It> inline void sort_cost(It a, It b) { add_ops(nlogn((long long)std::distance(a, b))); }
+template <class C> inline auto sort_cost_c(const C& c) -> decltype(c.size(), void()) { add_ops(nlogn((long long)c.size())); }
+
 template <class F> inline void S(int line, F&& f) {
   auto& st = state();
   st.steps++; st.cur = line; st.hits[line]++;

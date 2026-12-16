@@ -47,6 +47,21 @@ async function analyzeCpp(src, wantInstrument, entryName) {
   const hookNames = () => [...new Set(scopes.flat())].filter(n => !/^__dsa/.test(n));
   const hook = line => `dsa::S(${line},[&](dsa::Snap& __dsa_s){${hookNames().map(n => `__dsa_s.v("${n}",${n});`).join('')}});`;
 
+  // sort(a, b) / std::stable_sort(a, b, cmp) / list.sort() as a statement: add its n log n cost before it runs
+  function wrapSort(stmt) {
+    const call = stmt.namedChild(0);
+    if (!call || call.type !== 'call_expression') return;
+    const fn = call.childForFieldName('function'), al = call.childForFieldName('arguments');
+    if (!fn || !al) return;
+    const args = []; for (let i = 0; i < al.namedChildCount; i++) args.push(al.namedChild(i));
+    const nm = fn.type === 'qualified_identifier' ? fn.text.split('::').pop() : fn.type === 'identifier' ? fn.text : null;
+    if (nm && /^(sort|stable_sort)$/.test(nm) && args.length >= 2) { ins(stmt.startIndex, `{dsa::sort_cost(${args[0].text}, ${args[1].text});`); ins(stmt.endIndex, '}'); }
+    else if (fn.type === 'field_expression' && args.length === 0) {
+      const f = fn.childForFieldName('field'), obj = fn.childForFieldName('argument');
+      if (f && f.text === 'sort' && obj) { ins(stmt.startIndex, `{dsa::sort_cost_c(${obj.text});`); ins(stmt.endIndex, '}'); }
+    }
+  }
+
   function stmtList(block) {
     const names = []; scopes.push(names);
     for (let i = 0; i < block.namedChildCount; i++) {
@@ -55,6 +70,7 @@ async function analyzeCpp(src, wantInstrument, entryName) {
       let hookable = true;
       if (c.type === 'declaration' && fieldChildren(c, 'declarator').length === 0) hookable = false;
       if (hookable) ins(c.startIndex, hook(c.startPosition.row + 1));
+      if (c.type === 'expression_statement') wrapSort(c);
       visitStmt(c);
       if (c.type === 'declaration') declNames(c, names);
     }

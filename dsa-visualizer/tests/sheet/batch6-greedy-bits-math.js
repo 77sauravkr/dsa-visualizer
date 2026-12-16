@@ -43,7 +43,7 @@ boolean canJump(int[] a){ return can(a,0); }` },
 
 { id: 'gr-min-platforms', sheet: 'A2Z 12.3', title: 'Minimum number of platforms', entry: 'minPlatforms',
   tests: [['[900,940,950,1100,1500,1800]', '[910,1200,1120,1130,1900,2000]'], ['[900,1100,1235]', '[1000,1200,1240]'], ['[100,100]', '[200,200]']], expected: ['3', '1', '2'],
-  gen: 'n => [Array.from({length: n}, (_, i) => i), Array.from({length: n}, (_, i) => i + n)]', sizes: [8, 16, 32, 64, 128, 256, 512], complexity: { brute: 'O(n²)', optimal: 'O(n)' },   // optimal also calls sort(): one library call = one counted step (the UI warns about this)
+  gen: 'n => [Array.from({length: n}, (_, i) => i), Array.from({length: n}, (_, i) => i + n)]', sizes: [8, 16, 32, 64, 128, 256, 512], complexity: { brute: 'O(n²)', optimal: 'O(n log n)' }, complexityJs: { optimal: 'O(n)' },   // sorts both arrays: sort calls count as n log n steps (not in the JS reference engine)
   brute: { js: `function minPlatforms(arr,dep){ let best=0; for(let i=0;i<arr.length;i++){ let c=0; for(let j=0;j<arr.length;j++){ if(arr[j]<=arr[i]&&dep[j]>=arr[i]) c++; } if(c>best) best=c; } return best; }`,
     cpp: `int minPlatforms(vector<int>& arr,vector<int>& dep){ int best=0; for(int i=0;i<arr.size();i++){ int c=0; for(int j=0;j<arr.size();j++){ if(arr[j]<=arr[i]&&dep[j]>=arr[i]) c++; } if(c>best) best=c; } return best; }`,
     java: `int minPlatforms(int[] arr,int[] dep){ int best=0; for(int i=0;i<arr.length;i++){ int c=0; for(int j=0;j<arr.length;j++){ if(arr[j]<=arr[i]&&dep[j]>=arr[i]) c++; } if(c>best) best=c; } return best; }` },

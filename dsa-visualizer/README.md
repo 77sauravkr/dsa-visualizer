@@ -57,8 +57,9 @@ Current corpus: **124 problems, 744 solution runs** (arrays, linked lists, trees
 recursion/backtracking, stacks and sliding window, greedy, bits and math, DP, graphs, heaps, hashing, matrices). All pass.
 
 ## Limits (read these)
-- **Library calls count as one step.** `sort()`, `includes()`, `find()`, `Arrays.sort`… are a single counted step, so
-  a solution that sorts shows no n log n term in the step count. The UI warns when it sees a sort; the *Real time* metric shows true cost.
+- **Sorts count as n log n steps**: `sort(a, b)` / `stable_sort` / `list.sort()` (C++), `Arrays.sort`, `Collections.sort`, `list.sort` (Java),
+  `sorted(x)` / `x.sort()` (Python), when written as a statement (Python: anywhere). Other library calls (`find`, `includes`, `indexOf`, `sum`, `min`…)
+  are still a single counted step; the *Real time* metric shows their true cost.
 - Memory is an **estimate** (cells held by your variables, input excluded). Real time on tiny inputs is noisy.
 - Array reads/writes and map/set operation counts are not tracked; C++/Java show steps, loops, calls, depth, memory and time.
 - Complexity comes from the **input generator** you give it (`n => [args…]`). A friendly generator hides the worst case.

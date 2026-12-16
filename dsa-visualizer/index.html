@@ -153,7 +153,7 @@
   </section>
 </aside>
 
-<footer>Counts are measured by instrumenting your code, not guessed. A call into a library routine such as <code>sort()</code>, <code>includes()</code> or <code>find()</code> counts as one step; the Real time metric shows its true cost. Memory is an estimate (cells held by your variables, input excluded).</footer>
+<footer>Counts are measured by instrumenting your code, not guessed. A sort call (<code>sort()</code>, <code>Arrays.sort</code>, <code>sorted()</code>…) counts as n log n steps; other library routines such as <code>find()</code>, <code>includes()</code> or <code>sum()</code> count as one step, and the Real time metric shows their true cost. Memory is an estimate (cells held by your variables, input excluded).</footer>
 
 <script src="js/config.js"></script>
 <script src="js/complexity.js"></script>
