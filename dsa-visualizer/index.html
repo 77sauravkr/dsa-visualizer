@@ -57,6 +57,7 @@
     <div class="row btns">
       <button id="runBtn" class="primary">▶ Visualize</button>
       <button id="editBtn" class="hidden">✎ Edit code</button>
+      <button id="cmpBtn" title="Run both solutions on this input and watch them side by side">⇄ Compare side by side</button>
     </div>
   </section>
 
@@ -77,6 +78,7 @@
         </ol>
         <p class="ph-note">C++ and Java run on an online runner, so nothing to install (the first run after a quiet spell can take up to a minute). Prefer your own machine? <button class="linklike" data-open="settings">Use a local helper</button>.</p>
       </div>
+      <div class="cmp hidden" id="cmp"></div>
       <div class="viz hidden" id="viz">
         <div class="explain" id="explain"></div>
         <div class="box"><div class="box-h">Variables</div><div class="vars" id="scalars"></div></div>

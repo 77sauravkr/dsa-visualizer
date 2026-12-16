@@ -214,10 +214,9 @@
     }
     return out + esc(line.slice(last));
   }
-  function buildCodeView(run) {
+  function buildCodeView(run, cv = $('codeView')) {
     const lines = run.code.split('\n');
     const hits = run.result.stats.hits || {}, max = Math.max(1, ...Object.values(hits));
-    const cv = $('codeView');
     cv.innerHTML = lines.map((l, i) => {
       const h = hits[i + 1] || 0;
       const w = h ? Math.max(6, Math.log(h + 1) / Math.log(max + 1) * 100) : 0;
@@ -226,8 +225,7 @@
     }).join('');
     cv._lines = [...cv.children]; cv._cur = null;
   }
-  function setActiveLine(line) {
-    const cv = $('codeView');
+  function setActiveLine(line, cv = $('codeView')) {
     if (!cv._lines) return;
     if (cv._cur) cv._cur.classList.remove('active');
     const e = cv._lines[line - 1];
@@ -245,6 +243,7 @@
   }
   function leaveView(reset) {
     stop();
+    if (st.cmp) { st.cmp = null; document.body.classList.remove('comparing'); $('cmp').classList.add('hidden'); $('cmp').innerHTML = ''; reset = true; }
     st.mode = 'edit';
     $('editorBox').classList.remove('hidden'); $('codeView').classList.add('hidden');
     $('editBtn').classList.add('hidden');
@@ -302,32 +301,49 @@
     return fn.params.map(p => isArrayParam(p) ? arrs.shift() : sc.shift());
   }
 
+  // choose the function / class / program to run for a solution (the current one also refreshes the dropdown)
+  async function entryFor(sol, lang) {
+    if (sol === cur()) return refreshEntry();
+    const msg = await analyze(sol, lang);
+    const fns = sol.fns[lang] || [];
+    const dc = designClass();
+    if (dc && fns.includes(dc)) sol.entry[lang] = dc;
+    else if (isProgram(sol, lang)) sol.entry[lang] = 'main';
+    else if (!fns.includes(sol.entry[lang])) sol.entry[lang] = (st.exampleEntry && fns.includes(st.exampleEntry)) ? st.exampleEntry : pickEntry(fns, code(sol));
+    return msg;
+  }
+  // compile and run one solution on the current input. Returns { run } or { error }.
+  async function execSolution(sol, lang, btn, label) {
+    const name = lang === 'cpp' ? 'C++' : 'Java';
+    const msg = await entryFor(sol, lang);
+    const entry = sol.entry[lang];
+    if (!entry) return { error: (label ? label + ': ' : '') + (msg || 'No function found in your ' + name + ' code. Write a function (or a class Solution method) that takes the input and returns the answer.') };
+    const src = sol.codes[lang] || '';
+    let args;
+    try {
+      const fn = ((sol.meta[lang] || {}).functions || []).find(f => f.name === entry);
+      if (fn && fn.program) args = [$('args').value.replace(/\r/g, '')];        // whole program: the text is its keyboard input, untouched
+      else {
+        const pa = parseArgs($('args').value);
+        args = (pa.stdin ? orderByParams(pa.lits, fn) : pa.lits).map(lit);
+      }
+    } catch (e) { return { error: 'Could not read the input: ' + e.message }; }
+    btn.textContent = (label ? label + ': ' : '') + (HOSTED && !DSAHelper.cfg.token ? 'Compiling… (new code takes ~20 s online)' : 'Compiling…');
+    const result = await DSAHelper.run({ lang, code: src, entry, args, mode: 'trace', timeRaw: true });
+    if (result.compileError) return { error: (label ? label + ': ' : '') + name + ' compile error — ' + result.compileError.message };
+    return { run: { code: src, lang, meta: { indexMap: (sol.meta[lang] && sol.meta[lang].indexMap) || {} }, result, entry } };
+  }
+
   async function visualize() {
     const sol = cur(), lang = st.lang;
     const btn = $('runBtn'); btn.disabled = true; btn.textContent = 'Running…';
     try {
       if (!st.helperOk) { showErr(helperMsg()); return; }
-      const msg = await refreshEntry();
-      const entry = sol.entry[lang];
-      if (!entry) { showErr(msg || 'No function found in your ' + (lang === 'cpp' ? 'C++' : 'Java') + ' code. Write a function (or a class Solution method) that takes the input and returns the answer.'); return; }
-      const src = code(sol);
-      let args;
-      try {
-        const fn = ((sol.meta[lang] || {}).functions || []).find(f => f.name === entry);
-        if (fn && fn.program) args = [$('args').value.replace(/\r/g, '')];        // whole program: the text is its keyboard input, untouched
-        else {
-          const pa = parseArgs($('args').value);
-          args = (pa.stdin ? orderByParams(pa.lits, fn) : pa.lits).map(lit);
-        }
-      } catch (e) { showErr('Could not read the input: ' + e.message); return; }
-      btn.textContent = HOSTED && !DSAHelper.cfg.token ? 'Compiling… (new code takes ~20 s online)' : 'Compiling…';
-      const result = await DSAHelper.run({ lang, code: src, entry, args, mode: 'trace', timeRaw: true });
-      if (result.compileError) { showErr((lang === 'cpp' ? 'C++' : 'Java') + ' compile error — ' + result.compileError.message); return; }
-      const meta = { indexMap: (sol.meta[lang] && sol.meta[lang].indexMap) || {} };
+      const r = await execSolution(sol, lang, btn);
+      if (r.error) { showErr(r.error); return; }
       showErr(null);
-      const run = { code: src, lang, meta, result, entry };
-      st.runs[st.active] = run; st.run = run;
-      load(run);
+      st.runs[st.active] = r.run; st.run = r.run;
+      load(r.run);
     } catch (e) { showErr(e.message); }
     finally { btn.disabled = false; btn.textContent = '▶ Visualize'; }
   }
@@ -357,6 +373,7 @@
     const n = st.steps.length;
     if (!n) return;
     st.idx = Math.max(0, Math.min(n - 1, i));
+    if (st.cmp) { renderCmp(); return; }
     const s = st.steps[st.idx], prev = st.idx > 0 ? st.steps[st.idx - 1] : null;
     DSAViz.render(s, prev, { meta: st.run.meta, lines: st.lines, index: st.idx, total: n });
     setActiveLine(s.line);
@@ -399,6 +416,87 @@
       const ok = JSON.stringify(got) === JSON.stringify(exp) || flat(got) === flat(t);
       return ok ? ' <span class="pill run">matches expected ✓</span>' : ` <span class="pill bad">expected ${esc(JSON.stringify(exp))} ✗</span>`;
     } catch (e) { return ''; }
+  }
+
+  // ---------------- compare: both solutions, same input, one scrubber ----------------
+  const normSteps = r => { let last = null; return r.steps.map(x => { if (x.vars) last = x.vars; else x.vars = last || {}; return x; }); };
+  async function compare() {
+    const btn = $('cmpBtn'), lang = st.lang;
+    if (!st.helperOk) { showErr(helperMsg()); return; }
+    if (!st.sols[1]) { showErr('Add a second solution first (the "+ Add solution to compare" tab), then press Compare again.'); return; }
+    btn.disabled = true; stop();
+    try {
+      const runs = [];
+      for (let i = 0; i < 2; i++) {
+        const r = await execSolution(st.sols[i], lang, btn, st.sols[i].label);
+        if (r.error) { showErr(r.error); return; }
+        runs.push(r.run);
+      }
+      showErr(null);
+      runs.forEach((r, i) => { st.runs[i] = r; r.steps = normSteps(r.result); r.lines = r.code.split('\n'); });
+      st.run = runs[st.active];
+      enterCompare(runs);
+    } catch (e) { showErr(e.message); }
+    finally { btn.disabled = false; btn.textContent = '⇄ Compare side by side'; }
+  }
+  $('cmpBtn').onclick = compare;
+
+  function cmpSummary(runs) {
+    const val = (r, k) => k === 'mem' ? r.result.stats.peakAux : r.result.stats[k];
+    const rows = [['Steps executed', 'steps'], ['Loop iterations', 'iters'], ['Function calls', 'calls'], ['Extra memory (cells)', 'mem']].map(([label, k]) => {
+      const a = val(runs[0], k), b = val(runs[1], k), mx = Math.max(a, b, 1);
+      const ratio = a === b ? 'same' : (Math.max(a, b) / Math.max(1, Math.min(a, b))).toFixed(1) + '× ' + (a > b ? 'less in B' : 'less in A');
+      const bar = (v, i) => `<div class="cb"><i style="width:${Math.max(2, v / mx * 100)}%;background:${COLORS[i]}"></i><span>${v.toLocaleString()}</span></div>`;
+      return `<div class="cmp-row"><span class="cn">${label}</span>${bar(a, 0)}${bar(b, 1)}<span class="cr">${ratio}</span></div>`;
+    }).join('');
+    const same = JSON.stringify(deser(runs[0].result.result)) === JSON.stringify(deser(runs[1].result.result));
+    const sa = runs[0].result.stats.steps, sb = runs[1].result.stats.steps;
+    const faster = sa === sb ? 'Both did the same amount of work on this input.' : `${esc(sa > sb ? st.sols[1].label : st.sols[0].label)} needed ${(Math.max(sa, sb) / Math.max(1, Math.min(sa, sb))).toFixed(1)}× fewer steps on this input.`;
+    return `<div class="cmp-sum"><div class="cmp-title"><b>Same input, two solutions</b>
+      <label class="inl">Line up by <select id="cmpSync"><option value="step">step number (see who finishes first)</option><option value="prog">progress (same % through each run)</option></select></label>
+      <button id="cmpBack">← Back to editing</button></div>
+      <div class="cmp-key"><span><i style="background:${COLORS[0]}"></i>${esc(st.sols[0].label)}</span><span><i style="background:${COLORS[1]}"></i>${esc(st.sols[1].label)}</span></div>
+      ${rows}
+      <div class="cmp-verdict ${same ? 'ok' : 'bad'}">${same ? '✔ Both returned the same output.' : '✖ The outputs differ (fine if several answers are valid, otherwise one solution is wrong).'} ${faster}</div></div>`;
+  }
+  function enterCompare(runs) {
+    const root = $('cmp');
+    root.innerHTML = cmpSummary(runs) + '<div class="cmp-grid">' + runs.map((r, i) => `<div class="cmp-col" style="--a:${COLORS[i]}">
+      <div class="cmp-h"><i style="background:${COLORS[i]}"></i><b>${esc(st.sols[i].label)}</b><span class="cmp-n"></span></div>
+      <div class="codeview cmp-code"></div><div class="explain"></div>
+      <div class="box"><div class="box-h">Variables</div><div class="vars"></div></div><div class="collections"></div>
+      <div class="box"><div class="box-h">Call stack</div><div class="stack"></div></div></div>`).join('') + '</div>';
+    const cols = [...root.querySelectorAll('.cmp-col')].map((el, i) => {
+      const viz = DSAViz.create({ collections: el.querySelector('.collections'), scalars: el.querySelector('.vars'), stack: el.querySelector('.stack'), explain: el.querySelector('.explain') });
+      const cv = el.querySelector('.cmp-code'); buildCodeView(runs[i], cv);
+      return { el, viz, cv, n: el.querySelector('.cmp-n') };
+    });
+    const M = Math.max(...runs.map(r => r.steps.length), 1);
+    st.cmp = { runs, cols, M, sync: 'step' };
+    st.steps = new Array(M).fill(0);                      // playback / scrubber only need the length
+    document.body.classList.add('comparing');
+    $('placeholder').classList.add('hidden'); $('viz').classList.add('hidden'); root.classList.remove('hidden');
+    st.mode = 'view'; $('logs').classList.add('hidden');
+    $('scrub').max = M - 1;
+    $('cmpBack').onclick = () => { leaveView(true); loadEditor(); };
+    $('cmpSync').onchange = e => { st.cmp.sync = e.target.value; renderCmp(); };
+    go(0);
+  }
+  function renderCmp() {
+    const c = st.cmp, t = st.idx;
+    c.cols.forEach((col, i) => {
+      const run = c.runs[i], n = run.steps.length;
+      if (!n) { col.n.textContent = run.result.error ? 'error' : 'no steps'; col.el.querySelector('.explain').textContent = run.result.error ? run.result.error.message : ''; return; }
+      const k = c.sync === 'prog' ? Math.round(t / Math.max(1, c.M - 1) * (n - 1)) : Math.min(t, n - 1);
+      col.viz.render(run.steps[k], k > 0 ? run.steps[k - 1] : null, { meta: run.meta, lines: run.lines, index: k, total: n });
+      setActiveLine(run.steps[k].line, col.cv);
+      col.n.textContent = `step ${k + 1} / ${n}` + (k === n - 1 ? ' · finished ✓' : '');
+      col.el.classList.toggle('done', k === n - 1);
+    });
+    $('scrub').value = t;
+    $('stepInfo').textContent = `step ${t + 1} / ${c.M}`;
+    $('banner').className = 'banner hidden';
+    if (t === c.M - 1 && st.playing) stop();
   }
 
   function play() {

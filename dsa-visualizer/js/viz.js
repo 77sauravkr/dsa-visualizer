@@ -394,6 +394,7 @@
     }
   };
 
+  Viz.create = refs => Object.assign(Object.create(Viz), { r: refs });   // an independent renderer (the compare view uses two)
   root.DSAViz = Viz;
   root.DSAFmt = { fmt };
 })(window);

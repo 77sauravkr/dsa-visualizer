@@ -20,6 +20,7 @@ The helper only listens on `127.0.0.1`, rejects requests from other websites, an
 node helper/server.js          # prints the URL and a token; serves the app too
 # open http://127.0.0.1:7878
 ```
+Add a second solution ("+ Add solution to compare") and press **⇄ Compare side by side** to run both on the same input and watch them on one scrubber, with a bar chart of steps, loops, calls and memory.
 Paste a problem link and press **Fetch**: for LeetCode it loads the title, statement, function name, C++/Java starter code, example inputs and expected outputs. Other sites are read best-effort (only if the page shows `Input: … Output: …`).
 
 ### Option B: Chrome extension
