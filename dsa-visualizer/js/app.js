@@ -280,7 +280,7 @@
       const src = code(sol);
       let args;
       try { args = argTexts().map(lit); } catch (e) { showErr('Could not read the input: ' + e.message); return; }
-      btn.textContent = 'Compiling…';
+      btn.textContent = HOSTED && !DSAHelper.cfg.token ? 'Compiling… (new code takes ~20 s online)' : 'Compiling…';
       const result = await DSAHelper.run({ lang, code: src, entry, args, mode: 'trace', timeRaw: true });
       if (result.compileError) { showErr((lang === 'cpp' ? 'C++' : 'Java') + ' compile error — ' + result.compileError.message); return; }
       const meta = { indexMap: (sol.meta[lang] && sol.meta[lang].indexMap) || {} };
