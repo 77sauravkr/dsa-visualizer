@@ -1,8 +1,8 @@
 # DSA Visualizer
 
-See your DSA solution run step by step in **JavaScript, C++ or Java**: variables, arrays with pointers, 2D tables, maps, linked lists, trees and the call stack. It counts what your code really does and works out time and space complexity, so you can compare brute force against the optimal solution. No AI API needed.
+See your DSA solution run step by step in **C++ or Java**: variables, arrays with pointers, 2D tables, maps, linked lists, trees and the call stack. It counts what your code really does and works out time and space complexity, so you can compare brute force against the optimal solution. No AI API needed.
 
-**Live demo (JavaScript):** https://dsa-visualizer-nu-nine.vercel.app
+**Live page:** https://dsa-visualizer-nu-nine.vercel.app (C++ and Java need the local helper below, so run the helper and open its address for the full tool)
 
 | Folder | What it is |
 |---|---|

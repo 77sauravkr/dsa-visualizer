@@ -3,7 +3,7 @@
 **Triage: Complex** (code instrumentation, sandboxed execution, native toolchains, extension). Core written directly.
 
 ## Goal
-Paste a DSA solution (brute force or optimal) in JS, C++ or Java, give an input, and see:
+Paste a DSA solution (brute force or optimal) in C++ or Java, give an input, and see:
 1. step-by-step animated execution (line, variables, arrays + pointers, 2D tables, maps/sets, lists, trees, call stack)
 2. exact counters: statements, loop iterations, calls, depth, memory estimate, real time
 3. empirical time and space complexity (run on growing sizes, fit O(1)…O(2ⁿ))
@@ -14,8 +14,8 @@ No AI API: everything is deterministic execution.
 ## Architecture
 ```
 dsa-visualizer/            the app (static, no build step)
-  js/instrument.js         JS source -> traced JS (acorn; insert-only edits keep line numbers)
-  js/runtime.js            runs traced JS in a Web Worker, records trace, counts ops/memory, probes sizes
+  tests/ref-js/            JavaScript reference engine, tests only (cross-checks C++/Java answers)
+  helper/lib/problem.js    problem link -> statement, examples, function name, starter code
   js/complexity.js         least-squares fit of y = a·f(n)+b per model + SVG chart
   js/viz.js, app.js        keyed-DOM renderer, UI, language switch, saved workspaces
   js/helper.js, storage.js client for the helper; chrome.storage.local / localStorage

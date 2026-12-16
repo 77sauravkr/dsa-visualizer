@@ -4,21 +4,21 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const COLORS = ['#38bdf8', '#f472b6'];
-  const LANGS = [['js', 'JavaScript'], ['cpp', 'C++'], ['java', 'Java']];
+  const LANGS = [['cpp', 'C++'], ['java', 'Java']];
   const { fmt } = window.DSAFmt;
   const PH_HTML = document.getElementById('placeholder').innerHTML;   // first-run guide, restored when no run is shown
   const lit = t => new Function('list', 'tree', 'return (' + t + ')')(a => a, a => a);   // list([..]) / tree([..]) are sent to the helper as plain arrays
+  const HELPER_MSG = 'C++ and Java are compiled by a small helper on your computer, and it is not connected. In a terminal, run  node helper/server.js  and open the address it prints (or paste its token under Saved & settings).';
   const blankSol = (label, codes) => ({ label, codes, entry: {}, fns: {}, meta: {} });
 
   const TEMPLATE_B = {
-    js: '// paste your second solution here\nfunction solve() {\n  \n}\n',
     cpp: '// paste your second solution here\nclass Solution {\npublic:\n    int solve() {\n        return 0;\n    }\n};\n',
     java: '// paste your second solution here\nclass Solution {\n    public int solve() {\n        return 0;\n    }\n}\n'
   };
 
   const st = {
-    sols: [blankSol('Solution A', { js: '', cpp: '', java: '' }), null],
-    lang: 'js', active: 0, mode: 'edit',
+    sols: [blankSol('Solution A', { cpp: '', java: '' }), null],
+    lang: 'cpp', active: 0, mode: 'edit',
     run: null, runs: [null, null], steps: [], idx: 0, playing: false, timer: null,
     probe: [null, null], metric: 'ops', helperOk: false, helperInfo: null, exampleEntry: null
   };
@@ -49,19 +49,6 @@
   // parse a solution for the current language: fills meta / function list / entry. Returns an error message or null.
   async function analyze(sol, lang = st.lang) {
     const src = sol.codes[lang] || '';
-    if (lang === 'js') {
-      try {
-        const r = DSAInstrument.instrument(src);
-        sol.meta.js = r.meta;
-        let fns = r.meta.functions.filter(f => f.topLevel).map(f => f.name);
-        if (!fns.length) fns = r.meta.functions.map(f => f.name);
-        sol.fns.js = [...new Set(fns)];
-        return null;
-      } catch (e) {
-        sol.meta.js = null; sol.fns.js = [];
-        return 'Syntax error' + (e.loc ? ` (line ${e.loc.line})` : '') + ': ' + e.message.replace(/\s*\(\d+:\d+\)$/, '');
-      }
-    }
     if (!st.helperOk) { sol.fns[lang] = []; sol.meta[lang] = null; return null; }
     try {
       const r = await DSAHelper.analyze(lang, src);
@@ -81,6 +68,7 @@
     const sel = $('entrySel');
     sel.innerHTML = fns.map(f => `<option>${esc(f)}</option>`).join('') || '<option value="">—</option>';
     sel.value = sol.entry[lang] || '';
+    return msg;
   }
   function showErr(msg) { const e = $('codeErr'); if (msg) { e.textContent = msg; e.classList.remove('hidden'); } else e.classList.add('hidden'); }
   $('entrySel').addEventListener('change', e => { cur().entry[st.lang] = e.target.value; });
@@ -91,7 +79,7 @@
     LANGS.forEach(([id, name]) => {
       const b = document.createElement('button');
       b.textContent = name; b.className = st.lang === id ? 'on' : '';
-      if (id !== 'js' && !st.helperOk) b.title = 'Needs the local helper (node helper/server.js)';
+      if (!st.helperOk) b.title = 'Needs the local helper (node helper/server.js)';
       b.onclick = () => setLang(id);
       $('langs').append(b);
     });
@@ -100,7 +88,7 @@
     if (l === st.lang) return;
     stop(); st.lang = l; leaveView(true); st.probe = [null, null]; $('probeOut').classList.add('hidden');
     renderLangs(); loadEditor();
-    if (l !== 'js' && !st.helperOk) showErr('C++ and Java run through the local helper, which is not connected. Start it with:  node helper/server.js   (see Settings)');
+    if (!st.helperOk) showErr(HELPER_MSG);
     await refreshEntry();
   }
   function loadEditor() {
@@ -132,9 +120,9 @@
   exSel.addEventListener('change', () => loadExample(+exSel.value));
   async function loadExample(i) {
     const ex = DSA_EXAMPLES[i];
-    stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = ex.entry;
-    st.sols[0] = blankSol(ex.a.label, { js: ex.a.js, cpp: ex.a.cpp, java: ex.a.java });
-    st.sols[1] = ex.b ? blankSol(ex.b.label, { js: ex.b.js, cpp: ex.b.cpp, java: ex.b.java }) : null;
+    stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = ex.entry; $('probInfo').classList.add('hidden');
+    st.sols[0] = blankSol(ex.a.label, { cpp: ex.a.cpp, java: ex.a.java });
+    st.sols[1] = ex.b ? blankSol(ex.b.label, { cpp: ex.b.cpp, java: ex.b.java }) : null;
     $('args').value = ex.args; $('expected').value = ex.expected || '';
     $('gen').value = ex.gen; $('sizes').value = ex.sizes;
     st.active = 0;
@@ -144,14 +132,58 @@
     await refreshEntry();
   }
 
+  // ---------------- problem link ----------------
+  let probEx = [];
+  function setExample(i) {
+    const e = probEx[i]; if (!e) return;
+    $('args').value = e.args.join('\n'); $('expected').value = e.expected || '';
+    stop(); st.runs = [null, null]; st.run = null; leaveView(true);
+  }
+  function renderProblem(p) {
+    probEx = p.examples || [];
+    const box = $('probInfo');
+    const opts = probEx.length > 1 ? `<label class="pn">Example <select id="probEx">${probEx.map((_, i) => `<option value="${i}">${i + 1}</option>`).join('')}</select></label>` : '';
+    box.innerHTML = `<div class="pt"><a href="${esc(p.url)}" target="_blank" rel="noopener">${esc(p.title)}</a>` +
+      (p.difficulty ? `<span class="diff">${esc(p.difficulty)}</span>` : '') +
+      (p.entry ? `<span class="pn">function <code>${esc(p.entry)}</code></span>` : '') + opts + '</div>' +
+      (p.note ? `<div class="warn">${esc(p.note)}</div>` : '') +
+      (p.statement ? `<details><summary>Problem statement</summary><pre>${esc(p.statement)}</pre></details>` : '');
+    box.classList.remove('hidden');
+    const sel = $('probEx'); if (sel) sel.onchange = () => setExample(+sel.value);
+  }
+  async function fetchProblem(ev) {
+    ev.preventDefault();
+    const url = $('probUrl').value.trim(); if (!url) return;
+    if (!st.helperOk) { showErr(HELPER_MSG); return; }
+    const btn = $('probFetch'); btn.disabled = true; btn.textContent = 'Fetching…';
+    try {
+      const p = await DSAHelper.problem(url);
+      if (p.error) { showErr(p.error); return; }
+      stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; $('probeOut').classList.add('hidden');
+      st.exampleEntry = p.entry || null;
+      // a page without starter code (not LeetCode) keeps whatever is in the editor
+      if (p.starter.cpp || p.starter.java) {
+        st.sols[0] = blankSol(p.title, { cpp: p.starter.cpp, java: p.starter.java }); st.sols[1] = null; st.active = 0;
+      }
+      renderProblem(p);
+      setExample(0);
+      if (!probEx.length) { $('args').value = ''; $('expected').value = ''; }
+      $('gen').value = p.gen || ''; $('sizes').value = p.gen ? '8, 16, 32, 64, 128, 256, 512' : '';
+      leaveView(true); loadEditor(); renderTabs();
+      await refreshEntry();
+      if (p.note) showErr(p.note);
+    } catch (e) { showErr(e.message); }
+    finally { btn.disabled = false; btn.textContent = 'Fetch'; }
+  }
+  $('probForm').addEventListener('submit', fetchProblem);
+
   // ---------------- code view ----------------
   const KW = {
-    js: 'function|return|if|else|for|while|do|break|continue|const|let|var|new|of|in|class|switch|case|default|throw|try|catch|finally|typeof|true|false|null|undefined',
     cpp: 'return|if|else|for|while|do|break|continue|const|new|class|struct|public|private|switch|case|default|throw|try|catch|true|false|nullptr|auto|int|long|bool|char|double|float|void|string|vector|unordered_map|map|set|unordered_set|using|namespace|static|template|typename|include|size_t',
     java: 'return|if|else|for|while|do|break|continue|final|new|class|public|private|static|switch|case|default|throw|throws|try|catch|finally|true|false|null|int|long|boolean|char|double|float|void|String|List|Map|Set|import|this'
   };
   function highlight(line, lang) {
-    const re = new RegExp('(\\/\\/.*$|#.*$)|("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|`(?:[^`\\\\]|\\\\.)*`)|\\b(' + (KW[lang] || KW.js) + ')\\b|\\b(\\d+(?:\\.\\d+)?)\\b', 'g');
+    const re = new RegExp('(\\/\\/.*$|#.*$)|("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|`(?:[^`\\\\]|\\\\.)*`)|\\b(' + (KW[lang] || KW.cpp) + ')\\b|\\b(\\d+(?:\\.\\d+)?)\\b', 'g');
     let out = '', last = 0, m;
     while ((m = re.exec(line))) {
       out += esc(line.slice(last, m.index));
@@ -212,26 +244,17 @@
     const sol = cur(), lang = st.lang;
     const btn = $('runBtn'); btn.disabled = true; btn.textContent = 'Running…';
     try {
-      const msg = await analyze(sol, lang);
-      if (lang === 'js' && msg) { showErr(msg); return; }
-      await refreshEntry();
+      if (!st.helperOk) { showErr(HELPER_MSG); return; }
+      const msg = await refreshEntry();
       const entry = sol.entry[lang];
-      if (!entry) { showErr(lang === 'js' ? 'No function found. Define a function like `function solve(nums) { ... }`.' : 'No function found in your ' + (lang === 'cpp' ? 'C++' : 'Java') + ' code.'); return; }
+      if (!entry) { showErr(msg || 'No function found in your ' + (lang === 'cpp' ? 'C++' : 'Java') + ' code. Write a function (or a class Solution method) that takes the input and returns the answer.'); return; }
       const src = code(sol);
-      let result, meta;
-      if (lang === 'js') {
-        const ins = DSAInstrument.instrument(src);
-        meta = ins.meta;
-        result = await DSARunner.run({ code: ins.code, raw: src, entry, argsText: argTexts(), mode: 'trace', timeRaw: true });
-      } else {
-        if (!st.helperOk) { showErr('The local helper is not connected. Start it with:  node helper/server.js'); return; }
-        let args;
-        try { args = argTexts().map(lit); } catch (e) { showErr('Could not read the input: ' + e.message); return; }
-        btn.textContent = 'Compiling…';
-        result = await DSAHelper.run({ lang, code: src, entry, args, mode: 'trace', timeRaw: true });
-        if (result.compileError) { showErr((lang === 'cpp' ? 'C++' : 'Java') + ' compile error — ' + result.compileError.message); return; }
-        meta = { indexMap: (sol.meta[lang] && sol.meta[lang].indexMap) || {} };
-      }
+      let args;
+      try { args = argTexts().map(lit); } catch (e) { showErr('Could not read the input: ' + e.message); return; }
+      btn.textContent = 'Compiling…';
+      const result = await DSAHelper.run({ lang, code: src, entry, args, mode: 'trace', timeRaw: true });
+      if (result.compileError) { showErr((lang === 'cpp' ? 'C++' : 'Java') + ' compile error — ' + result.compileError.message); return; }
+      const meta = { indexMap: (sol.meta[lang] && sol.meta[lang].indexMap) || {} };
       showErr(null);
       const run = { code: src, lang, meta, result, entry };
       st.runs[st.active] = run; st.run = run;
@@ -340,8 +363,8 @@
       ['Steps executed', num(s.steps), 'statements run — the main operation count'],
       ['Loop iterations', num(s.iters), 'times a loop body started'],
       ['Function calls', num(s.calls), s.calls ? `deepest recursion: ${s.maxDepth}` : 'no calls'],
-      ['Array reads / writes', rw, s.noRW ? 'only counted for JavaScript' : 'on the input arrays'],
-      ['Map / Set ops', s.noRW ? 'n/a' : num(s.mapOps), s.noRW ? 'only counted for JavaScript' : 'get · set · has · add · delete'],
+      ['Array reads / writes', rw, s.noRW ? 'not tracked' : 'on the input arrays'],
+      ['Map / Set ops', s.noRW ? 'n/a' : num(s.mapOps), s.noRW ? 'not tracked' : 'get · set · has · add · delete'],
       ['Extra memory (est.)', `${num(s.peakAux)} cells`, `≈ ${num(s.peakAux * 8)} bytes beyond the input`],
       ['Real run time', ms, 'plain compiled/uninstrumented code, averaged']
     ];
@@ -363,7 +386,7 @@
     if (!gen || !sizes.length) { showErr('Give an input generator and at least one size.'); return; }
     let genFn;
     try { genFn = lit(gen); } catch (e) { showErr('Input generator error: ' + e.message); return; }
-    if (lang !== 'js' && !st.helperOk) { showErr('The local helper is not connected. Start it with:  node helper/server.js'); return; }
+    if (!st.helperOk) { showErr(HELPER_MSG); return; }
     st.probe = [null, null];
     $('probeOut').classList.remove('hidden');
     btn.disabled = true;
@@ -372,22 +395,14 @@
         const sol = st.sols[i];
         if (!sol) continue;
         btn.textContent = `Measuring ${sol.label}…`;
-        const msg = await analyze(sol, lang);
-        if (msg && lang === 'js') { st.probe[i] = { points: [], stopped: `${sol.label}: ${msg}` }; drawProbe(); continue; }
+        await analyze(sol, lang);
         if (!sol.fns[lang].includes(sol.entry[lang])) sol.entry[lang] = (st.exampleEntry && sol.fns[lang].includes(st.exampleEntry)) ? st.exampleEntry : pickEntry(sol.fns[lang], code(sol));
         if (!sol.entry[lang]) { st.probe[i] = { points: [], stopped: `${sol.label}: no function found` }; drawProbe(); continue; }
         const src = code(sol);
         try {
-          if (lang === 'js') {
-            const ins = DSAInstrument.instrument(src);
-            const pts = [];
-            st.probe[i] = { points: pts, stopped: null };
-            st.probe[i] = await DSARunner.probe({ code: ins.code, raw: src, entry: sol.entry[lang], gen, sizes }, p => { pts.push(p); drawProbe(); });
-          } else {
-            const runs = sizes.map(n => ({ n, args: genFn(n) }));
-            const res = await DSAHelper.probe({ lang, code: src, entry: sol.entry[lang], runs });
-            st.probe[i] = res.compileError ? { points: [], stopped: `${sol.label}: ${res.compileError.message}` } : res;
-          }
+          const runs = sizes.map(n => ({ n, args: genFn(n) }));
+          const res = await DSAHelper.probe({ lang, code: src, entry: sol.entry[lang], runs });
+          st.probe[i] = res.compileError ? { points: [], stopped: `${sol.label}: ${res.compileError.message}` } : res;
         } catch (e) { st.probe[i] = { points: (st.probe[i] && st.probe[i].points) || [], stopped: `${sol.label}: ${e.message}` }; }
         drawProbe();
       }
@@ -461,7 +476,7 @@
     const h = st.helperInfo;
     $('helperInfo').innerHTML = h
       ? `Connected. C++: ${esc(h.cpp || 'not found')}<br>Java: ${esc(h.java || 'not found')}`
-      : 'Not connected. JavaScript works without it. For C++ and Java, run <code>node helper/server.js</code> on this computer' + (served ? '.' : ', then paste its token below.');
+      : 'Not connected. Run <code>node helper/server.js</code> on this computer' + (served ? ' and open the page it prints.' : ', then paste its token below.');
     $('tokenRow').classList.toggle('hidden', !!window.DSA_BRIDGE ? false : (window.DSA_HELPER && window.DSA_HELPER.token ? true : false));
   }
   $('tokenSave').onclick = async () => {
@@ -505,7 +520,7 @@
     stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = e.entry || null;
     st.sols = [blankSol(e.sols[0].label, e.sols[0].codes), e.sols[1] ? blankSol(e.sols[1].label, e.sols[1].codes) : null];
     st.sols.forEach((s, i) => { if (s) s.entry = e.sols[i].entry || {}; });
-    st.lang = e.lang || 'js'; st.active = 0;
+    st.lang = e.lang === 'java' ? 'java' : 'cpp'; st.active = 0;
     $('args').value = e.args; $('expected').value = e.expected; $('gen').value = e.gen; $('sizes').value = e.sizes;
     $('probeOut').classList.add('hidden');
     leaveView(true); renderLangs(); loadEditor(); renderTabs(); drawer.classList.add('hidden');

@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const exec = require('./lib/exec.js');
+const problem = require('./lib/problem.js');
 
 const PORT = +(process.env.DSA_PORT || 7878);
 const ROOT = path.join(__dirname, '../dsa-visualizer');
@@ -48,6 +49,9 @@ async function api(req, res, url) {
   }
   const body = JSON.parse(await readBody(req) || '{}');
   try {
+    if (url === '/problem') {
+      try { return send(res, 200, await problem.fetchProblem(body.url)); } catch (e) { return send(res, 200, { error: e.message }); }
+    }
     if (url === '/analyze') return send(res, 200, await exec.analyze(body.lang, String(body.code || '')));
     if (url === '/run') {
       const r = await exec.run({ lang: body.lang, code: String(body.code || ''), entry: body.entry, args: body.args || [], mode: body.mode || 'trace',
@@ -80,7 +84,7 @@ function serveStatic(req, res, url) {
 
 const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
-  const isApi = ['/health', '/analyze', '/run', '/probe'].includes(url);
+  const isApi = ['/health', '/analyze', '/run', '/probe', '/problem'].includes(url);
   if (!originOk(req.headers.origin)) { res.writeHead(403); return res.end('forbidden origin'); }
   cors(req, res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }

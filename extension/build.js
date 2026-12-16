@@ -7,11 +7,10 @@ fs.mkdirSync(path.join(OUT, 'js/vendor'), { recursive: true });
 fs.mkdirSync(path.join(OUT, 'css'), { recursive: true });
 for (const f of ['manifest.json', 'background.js', 'app.html', 'host.js']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, f));
 for (const f of fs.readdirSync(path.join(SRC, 'js'))) { const p = path.join(SRC, 'js', f); if (fs.statSync(p).isFile()) fs.copyFileSync(p, path.join(OUT, 'js', f)); }
-fs.copyFileSync(path.join(SRC, 'js/vendor/acorn.js'), path.join(OUT, 'js/vendor/acorn.js'));
 fs.copyFileSync(path.join(SRC, 'css/style.css'), path.join(OUT, 'css/style.css'));
 // sandbox.html = the app, with the bridge loaded first and no served-by-helper config placeholder
 let html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
-html = html.replace('<!--DSA_CONFIG-->', '').replace('<script src="js/vendor/acorn.js"></script>', '<script src="js/bridge-sandbox.js"></script>\n<script src="js/vendor/acorn.js"></script>');
+html = html.replace('<!--DSA_CONFIG-->', '').replace('<script src="js/helper.js"></script>', '<script src="js/bridge-sandbox.js"></script>\n<script src="js/helper.js"></script>');
 fs.writeFileSync(path.join(OUT, 'sandbox.html'), html);
 // icons (simple generated PNGs)
 const zlib = require('zlib');

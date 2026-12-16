@@ -3,11 +3,11 @@ const path = require('path');
 const Module = require('module');
 const orig = Module._resolveFilename;
 Module._resolveFilename = function (r, ...a) {
-  if (r === 'acorn') r = path.join(__dirname, '../js/vendor/acorn.js');
+  if (r === 'acorn') r = path.join(__dirname, './ref-js/acorn.js');
   return orig.call(this, r, ...a);
 };
-const { instrument } = require('../js/instrument.js');
-const rt = require('../js/runtime.js')();
+const { instrument } = require('./ref-js/instrument.js');
+const rt = require('./ref-js/runtime.js')();
 const exec = require('../../helper/lib/exec.js');
 
 // serialized value -> plain JS

@@ -68,7 +68,10 @@ input[type=range] { accent-color: var(--accent); }
 
 /* ---------- layout ---------- */
 .layout { display: grid; grid-template-columns: minmax(380px, 5fr) minmax(460px, 7fr); gap: 20px; padding: 20px 24px 8px; max-width: 1680px; margin: 0 auto; align-items: start; }
-.stats-panel, .probe-panel { grid-column: 1 / -1; }
+.probe-panel { grid-column: 1 / -1; }
+.code-panel { grid-column: 1; grid-row: 1 / span 2; }
+.stage-panel { grid-column: 2; grid-row: 1; }
+.stats-panel { grid-column: 2; grid-row: 2; }
 .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); min-width: 0; }
 .panel-h, .stage-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .num { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; }
@@ -232,6 +235,7 @@ footer { max-width: 1680px; margin: 0 auto; padding: 16px 24px 36px; color: var(
 /* ---------- responsive ---------- */
 @media (max-width: 1000px) {
   .layout { grid-template-columns: 1fr; padding: 14px 14px 6px; gap: 14px; }
+  .code-panel, .stage-panel, .stats-panel, .probe-panel { grid-column: 1; grid-row: auto; }
   .top { padding: 10px 14px; } .brand .sub { display: none; }
   .panel { padding: 14px; } .controls { margin: 14px -14px -14px; padding: 10px 14px; }
   .editor, .codeview { height: 280px; }
@@ -242,3 +246,16 @@ footer { max-width: 1680px; margin: 0 auto; padding: 16px 24px 36px; color: var(
   .verdict { min-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- problem link ---------- */
+.linkbar { display: flex; gap: 8px; margin-bottom: 12px; }
+.linkbar input { flex: 1; min-width: 0; }
+.probinfo { margin: -2px 0 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); font-size: 13.5px; display: flex; flex-direction: column; gap: 8px; }
+.probinfo .pt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.probinfo .pt a { font-weight: 600; color: var(--text); text-decoration: none; }
+.probinfo .pt a:hover { text-decoration: underline; }
+.probinfo .diff { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.probinfo .pn { color: var(--muted); }
+.probinfo select { width: auto; }
+.probinfo details summary { cursor: pointer; color: var(--muted); }
+.probinfo details pre { white-space: pre-wrap; max-height: 220px; overflow: auto; margin: 8px 0 0; font: inherit; font-size: 13px; }

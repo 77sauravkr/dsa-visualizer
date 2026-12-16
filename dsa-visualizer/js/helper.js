@@ -24,6 +24,7 @@
     cfg,
     configure(c) { Object.assign(cfg, c); },
     health: () => call('/health'),
+    problem: url => call('/problem', { url }),
     analyze: (lang, code) => call('/analyze', { lang, code }),
     run: o => call('/run', o),
     probe: o => call('/probe', o)

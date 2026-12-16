@@ -1,6 +1,6 @@
 # DSA Visualizer
 
-Paste a solution (JavaScript, C++ or Java), give it an input, and watch it run step by step: current line, variables,
+Paste a LeetCode link (or write your own solution in C++ or Java), and and watch it run step by step: current line, variables,
 arrays with pointer arrows, 2D DP tables, hash maps/sets, linked lists, trees, stacks and the recursion call stack.
 It counts what your code actually does (steps, loop iterations, calls, memory), runs it on growing inputs to work out
 time and space complexity, and compares brute force against the optimal solution. **No AI API, no account, no cost.**
@@ -9,7 +9,6 @@ time and space complexity, and compares brute force against the optimal solution
 
 | Language | Runs in | Needs |
 |---|---|---|
-| JavaScript | your browser (a Web Worker) | nothing |
 | C++ | the **local helper** on your computer (`clang++`/`g++`) | `node helper/server.js` |
 | Java | the **local helper** (`javac` + `java`) | `node helper/server.js` |
 
@@ -21,7 +20,7 @@ The helper only listens on `127.0.0.1`, rejects requests from other websites, an
 node helper/server.js          # prints the URL and a token; serves the app too
 # open http://127.0.0.1:7878
 ```
-JavaScript only, no helper: `cd dsa-visualizer && python3 -m http.server 8765`.
+Paste a problem link and press **Fetch**: for LeetCode it loads the title, statement, function name, C++/Java starter code, example inputs and expected outputs. Other sites are read best-effort (only if the page shows `Input: … Output: …`).
 
 ### Option B: Chrome extension
 ```bash
@@ -47,7 +46,7 @@ node --test tests/engine.test.js tests/complexity.test.js tests/examples.test.js
 node tests/sheet/run.js                                                           # the Striver-sheet corpus
 node tests/sheet/run.js batch7 --no-probe                                          # one batch, no complexity probes
 ```
-The sheet test runs every problem's **brute force and optimal** solution in **JS, C++ and Java** and checks that
+The sheet test runs every problem's **brute force and optimal** solution in **C++ and Java** (a JavaScript reference implementation under `tests/ref-js` is used only to cross-check answers) and checks that
 (1) there is no error, (2) the answer equals the hand-checked expected value, (3) all six implementations agree,
 (4) the trace is well-formed (lines inside the source, balanced calls and returns), and
 (5) where a generator is declared, the measured complexity matches the declared Big-O.
@@ -59,7 +58,7 @@ recursion/backtracking, stacks and sliding window, greedy, bits and math, DP, gr
 - **Library calls count as one step.** `sort()`, `includes()`, `find()`, `Arrays.sort`… are a single counted step, so
   a solution that sorts shows no n log n term in the step count. The UI warns when it sees a sort; the *Real time* metric shows true cost.
 - Memory is an **estimate** (cells held by your variables, input excluded). Real time on tiny inputs is noisy.
-- Array reads/writes and map/set operation counts exist for **JavaScript only**; C++/Java show steps, loops, calls, depth, memory and time.
+- Array reads/writes and map/set operation counts are not tracked; C++/Java show steps, loops, calls, depth, memory and time.
 - Complexity comes from the **input generator** you give it (`n => [args…]`). A friendly generator hides the worst case.
 - Only the first 3,000 steps are animated; counters cover the whole run. Runaway code stops after ~3 million steps.
 - Not supported yet: class-design problems (LRU cache, MinStack, Trie with `insert/search`), because they need an operation-sequence driver;

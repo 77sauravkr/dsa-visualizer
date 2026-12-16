@@ -281,7 +281,7 @@ async function buildCpp(src, entryName, instrument) {
   let pre = '#include "dsa.h"\nusing namespace std;\n';
   if (a.usesList && !a.definesList) pre += LIST_DEF;
   if (a.usesTree && !a.definesTree) pre += TREE_DEF;
-  const full = pre + '#line 1\n' + a.code + '\n#line 1000000\n' + listTreeHelpers(a) + buildDriver(entry);
+  const full = pre + '#define main __dsa_user_main\n#line 1\n' + a.code + '\n#undef main\n#line 1000000\n' + listTreeHelpers(a) + buildDriver(entry);
   return { source: full, entry, functions: a.functions, indexMap: a.indexMap };
 }
 

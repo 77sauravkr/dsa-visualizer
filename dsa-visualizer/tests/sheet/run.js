@@ -9,8 +9,8 @@
 const fs = require('fs');
 const path = require('path');
 const { runLang, lit, same, exec } = require('../harness.js');
-const { instrument } = require('../../js/instrument.js');
-const rt = require('../../js/runtime.js')();
+const { instrument } = require('../ref-js/instrument.js');
+const rt = require('../ref-js/runtime.js')();
 const Complexity = require('../../js/complexity.js');
 
 const args = process.argv.slice(2);
