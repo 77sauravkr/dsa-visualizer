@@ -7,7 +7,7 @@ const EX = require('../js/examples.js');
 for (const ex of EX) {
   if (ex.program) continue;                          // whole programs are covered by program.test.js
   for (const sol of ['a', 'b']) {
-    for (const lang of ['js', 'cpp', 'java']) {
+    for (const lang of ['js', 'cpp', 'java', 'py']) {
       if (!ex[sol] || !ex[sol][lang]) continue;     // design problems have no JS reference run
       test(`${ex.entry} / ${ex[sol].label} / ${lang}`, { timeout: 120000 }, async () => {
         const r = await runLang(lang, ex[sol][lang], ex.entry, ex.args.split('\n'));

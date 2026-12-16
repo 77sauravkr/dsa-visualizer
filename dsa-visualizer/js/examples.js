@@ -16,6 +16,13 @@
   }
   return [];
 }`,
+      py: `class Solution:
+    def twoSum(self, nums: List[int], target: int) -> List[int]:
+        for i in range(len(nums)):
+            for j in range(i + 1, len(nums)):
+                if nums[i] + nums[j] == target:
+                    return [i, j]
+        return []`,
       cpp: `class Solution {
 public:
     vector<int> twoSum(vector<int>& nums, int target) {
@@ -53,6 +60,15 @@ public:
   }
   return [];
 }`,
+      py: `class Solution:
+    def twoSum(self, nums: List[int], target: int) -> List[int]:
+        seen = {}
+        for i in range(len(nums)):
+            need = target - nums[i]
+            if need in seen:
+                return [seen[need], i]
+            seen[nums[i]] = i
+        return []`,
       cpp: `class Solution {
 public:
     vector<int> twoSum(vector<int>& nums, int target) {
@@ -94,6 +110,12 @@ public:
   }
   return -1;
 }`,
+      py: `class Solution:
+    def search(self, nums: List[int], target: int) -> int:
+        for i in range(len(nums)):
+            if nums[i] == target:
+                return i
+        return -1`,
       cpp: `class Solution {
 public:
     int search(vector<int>& nums, int target) {
@@ -131,6 +153,18 @@ public:
   }
   return -1;
 }`,
+      py: `class Solution:
+    def search(self, nums: List[int], target: int) -> int:
+        lo, hi = 0, len(nums) - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if nums[mid] == target:
+                return mid
+            if nums[mid] < target:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        return -1`,
       cpp: `class Solution {
 public:
     int search(vector<int>& nums, int target) {
@@ -178,6 +212,11 @@ public:
   }
   return fib(n - 1) + fib(n - 2);
 }`,
+      py: `class Solution:
+    def fib(self, n: int) -> int:
+        if n < 2:
+            return n
+        return self.fib(n - 1) + self.fib(n - 2)`,
       cpp: `class Solution {
 public:
     int fib(int n) {
@@ -205,6 +244,15 @@ public:
   }
   return dp[n];
 }`,
+      py: `class Solution:
+    def fib(self, n: int) -> int:
+        if n < 2:
+            return n
+        dp = [0] * (n + 1)
+        dp[1] = 1
+        for i in range(2, n + 1):
+            dp[i] = dp[i - 1] + dp[i - 2]
+        return dp[n]`,
       cpp: `class Solution {
 public:
     int fib(int n) {
@@ -245,6 +293,15 @@ public:
   }
   return best;
 }`,
+      py: `class Solution:
+    def maxSubArray(self, nums: List[int]) -> int:
+        best = nums[0]
+        for i in range(len(nums)):
+            total = 0
+            for j in range(i, len(nums)):
+                total += nums[j]
+                best = max(best, total)
+        return best`,
       cpp: `class Solution {
 public:
     int maxSubArray(vector<int>& nums) {
@@ -282,6 +339,13 @@ public:
   }
   return best;
 }`,
+      py: `class Solution:
+    def maxSubArray(self, nums: List[int]) -> int:
+        best = cur = nums[0]
+        for i in range(1, len(nums)):
+            cur = max(nums[i], cur + nums[i])
+            best = max(best, cur)
+        return best`,
       cpp: `class Solution {
 public:
     int maxSubArray(vector<int>& nums) {
@@ -319,6 +383,16 @@ public:
   }
   return go(0, 0);
 }`,
+      py: `class Solution:
+    def go(self, a: str, b: str, i: int, j: int) -> int:
+        if i == len(a) or j == len(b):
+            return 0
+        if a[i] == b[j]:
+            return 1 + self.go(a, b, i + 1, j + 1)
+        return max(self.go(a, b, i + 1, j), self.go(a, b, i, j + 1))
+
+    def lcs(self, a: str, b: str) -> int:
+        return self.go(a, b, 0, 0)`,
       cpp: `class Solution {
 public:
     int go(string& a, string& b, int i, int j) {
@@ -355,6 +429,17 @@ public:
   }
   return dp[m][n];
 }`,
+      py: `class Solution:
+    def lcs(self, a: str, b: str) -> int:
+        m, n = len(a), len(b)
+        dp = [[0] * (n + 1) for _ in range(m + 1)]
+        for i in range(1, m + 1):
+            for j in range(1, n + 1):
+                if a[i - 1] == b[j - 1]:
+                    dp[i][j] = dp[i - 1][j - 1] + 1
+                else:
+                    dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+        return dp[m][n]`,
       cpp: `class Solution {
 public:
     int lcs(string a, string b) {
@@ -406,6 +491,14 @@ public:
   }
   return nums;
 }`,
+      py: `class Solution:
+    def sortArray(self, nums: List[int]) -> List[int]:
+        n = len(nums)
+        for i in range(n - 1):
+            for j in range(n - 1 - i):
+                if nums[j] > nums[j + 1]:
+                    nums[j], nums[j + 1] = nums[j + 1], nums[j]
+        return nums`,
       cpp: `class Solution {
 public:
     vector<int> sortArray(vector<int>& nums) {
@@ -448,6 +541,16 @@ public:
   }
   return nums;
 }`,
+      py: `class Solution:
+    def sortArray(self, nums: List[int]) -> List[int]:
+        for i in range(1, len(nums)):
+            key = nums[i]
+            j = i - 1
+            while j >= 0 and nums[j] > key:
+                nums[j + 1] = nums[j]
+                j -= 1
+            nums[j + 1] = key
+        return nums`,
       cpp: `class Solution {
 public:
     vector<int> sortArray(vector<int>& nums) {
@@ -484,6 +587,23 @@ public:
     expected: '[null, null, null, 1, null, -1, null, -1, 3, 4]',
     gen: 'n => [["LRUCache"].concat(Array.from({length: n}, () => "put")), [[n]].concat(Array.from({length: n}, (_, i) => [i, i]))]', sizes: '8, 16, 32, 64, 128, 256, 512',
     a: { label: 'Linked-hash LRU', js: '',
+      py: `class LRUCache:
+    def __init__(self, capacity: int):
+        self.cap = capacity
+        self.cache = collections.OrderedDict()      # oldest first
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+        self.cache.move_to_end(key)
+        return self.cache[key]
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            self.cache.move_to_end(key)
+        self.cache[key] = value
+        if len(self.cache) > self.cap:
+            self.cache.popitem(last=False)`,
       cpp: `class LRUCache {
     int cap;
     list<pair<int, int>> order;                       // front = most recently used
@@ -535,6 +655,15 @@ public:
     args: '9\n1 2 7 -4 3 2 -10 9 1', expected: '11',
     gen: 'n => [n + "\\n" + Array.from({length: n}, (_, i) => (i * 7) % 13 - 6).join(" ")]', sizes: '8, 16, 32, 64, 128, 256, 512',
     a: { label: 'Kadane (reads input)', js: '',
+      py: `n = int(input())
+a = list(map(int, input().split()))
+
+best = cur = a[0]
+cur = 0
+for x in a:
+    cur = max(x, cur + x)
+    best = max(best, cur)
+print(best)`,
       cpp: `#include <bits/stdc++.h>
 using namespace std;
 

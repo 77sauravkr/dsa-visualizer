@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Run any DSA solution in C++ or Java step by step, from a problem link or your own code, count operations and measure time and space complexity.">
+<meta name="description" content="Run any DSA solution in C++, Java or Python step by step, from a problem link or your own code, count operations and measure time and space complexity.">
 <title>DSA Visualizer — see your code run, step by step</title>
 <link rel="stylesheet" href="css/style.css">
 <!--DSA_CONFIG-->
@@ -20,7 +20,7 @@
     <label class="sel-l">Example
       <select id="exampleSel"></select>
     </label>
-    <span class="chip" id="helperChip" title="Runner that compiles and runs C++ and Java">helper: …</span>
+    <span class="chip" id="helperChip" title="Runner that compiles and runs C++, Java and Python">helper: …</span>
     <button id="themeBtn" class="icon-btn" title="Switch light / dark theme" aria-label="Switch theme">◐</button>
     <button id="settingsBtn" title="Saved solutions, helper, storage">Saved &amp; settings</button>
   </div>
@@ -76,7 +76,7 @@
           <li><span>Press <b>▶ Visualize</b></span></li>
           <li><span>Step with <kbd>←</kbd> <kbd>→</kbd> or press <kbd>Space</kbd> to play</span></li>
         </ol>
-        <p class="ph-note">C++ and Java run on an online runner, so nothing to install (the first run after a quiet spell can take up to a minute). Prefer your own machine? <button class="linklike" data-open="settings">Use a local helper</button>.</p>
+        <p class="ph-note">C++, Java and Python run on an online runner, so nothing to install (the first run after a quiet spell can take up to a minute). Prefer your own machine? <button class="linklike" data-open="settings">Use a local helper</button>.</p>
       </div>
       <div class="cmp hidden" id="cmp"></div>
       <div class="viz hidden" id="viz">
@@ -143,7 +143,7 @@
     <div class="usage"><div class="bar"><i id="usageBar"></i></div><div id="usageText" class="hint"></div></div>
   </section>
   <section>
-    <h3>C++ / Java runner</h3>
+    <h3>C++ / Java / Python runner</h3>
     <p class="hint" id="helperInfo"></p>
     <div id="tokenRow" class="hidden">
       <label>Helper token <input id="tokenIn" placeholder="paste the token printed by the helper" spellcheck="false"></label>

@@ -4,23 +4,25 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const COLORS = ['#38bdf8', '#f472b6'];
-  const LANGS = [['cpp', 'C++'], ['java', 'Java']];
+  const LANGS = [['cpp', 'C++'], ['java', 'Java'], ['py', 'Python']];
+  const LANG_NAME = { cpp: 'C++', java: 'Java', py: 'Python' };
   const { fmt } = window.DSAFmt;
   const PH_HTML = document.getElementById('placeholder').innerHTML;   // first-run guide, restored when no run is shown
   const lit = t => new Function('list', 'tree', 'return (' + t + ')')(a => a, a => a);   // list([..]) / tree([..]) are sent to the helper as plain arrays
   const HOSTED = !!window.DSA_API_URL && !window.DSA_HELPER && !window.DSA_BRIDGE;
   const helperMsg = () => HOSTED && !(DSAHelper.cfg.token)
     ? 'The online runner is not answering yet. It sleeps when idle and needs up to a minute to wake: wait a little and press the button again.'
-    : 'C++ and Java are compiled by a small helper on your computer, and it is not connected. In a terminal, run  node helper/server.js  and open the address it prints (or paste its token under Saved & settings).';
+    : 'C++, Java and Python are run by a small helper on your computer, and it is not connected. In a terminal, run  node helper/server.js  and open the address it prints (or paste its token under Saved & settings).';
   const blankSol = (label, codes) => ({ label, codes, entry: {}, fns: {}, meta: {} });
 
   const TEMPLATE_B = {
     cpp: '// paste your second solution here\nclass Solution {\npublic:\n    int solve() {\n        return 0;\n    }\n};\n',
-    java: '// paste your second solution here\nclass Solution {\n    public int solve() {\n        return 0;\n    }\n}\n'
+    java: '// paste your second solution here\nclass Solution {\n    public int solve() {\n        return 0;\n    }\n}\n',
+    py: '# paste your second solution here\nclass Solution:\n    def solve(self):\n        return 0\n'
   };
 
   const st = {
-    sols: [blankSol('Solution A', { cpp: '', java: '' }), null],
+    sols: [blankSol('Solution A', { cpp: '', java: '', py: '' }), null],
     lang: 'cpp', active: 0, mode: 'edit',
     run: null, runs: [null, null], steps: [], idx: 0, playing: false, timer: null,
     probe: [null, null], metric: 'ops', helperOk: false, helperInfo: null, exampleEntry: null
@@ -53,7 +55,7 @@
     return null;
   }
   // a main() that reads the keyboard is a whole program: the Input box becomes its stdin
-  const READS_INPUT = /\b(cin|scanf|getline|gets|fgets|getchar|Scanner|BufferedReader|System\.in|readLine)\b/;
+  const READS_INPUT = /\b(cin|scanf|getline|gets|fgets|getchar|Scanner|BufferedReader|System\.in|readLine|input|raw_input|stdin)\b/;
   const isProgram = (sol, lang) => ((sol.meta[lang] || {}).functions || []).some(f => f.program) && READS_INPUT.test(sol.codes[lang] || '');
   // pick the function the user most likely wants to call: defined once, never called (not a helper / recursive)
   function pickEntry(fns, src) {
@@ -142,8 +144,8 @@
   async function loadExample(i) {
     const ex = DSA_EXAMPLES[i];
     stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = ex.entry; $('probInfo').classList.add('hidden');
-    st.sols[0] = blankSol(ex.a.label, { cpp: ex.a.cpp, java: ex.a.java });
-    st.sols[1] = ex.b ? blankSol(ex.b.label, { cpp: ex.b.cpp, java: ex.b.java }) : null;
+    st.sols[0] = blankSol(ex.a.label, { cpp: ex.a.cpp, java: ex.a.java, py: ex.a.py || '' });
+    st.sols[1] = ex.b ? blankSol(ex.b.label, { cpp: ex.b.cpp, java: ex.b.java, py: ex.b.py || '' }) : null;
     $('args').value = ex.args; $('expected').value = ex.expected || '';
     $('gen').value = ex.gen; $('sizes').value = ex.sizes;
     st.active = 0;
@@ -183,8 +185,8 @@
       stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; $('probeOut').classList.add('hidden');
       st.exampleEntry = p.entry || null;
       // a page without starter code (not LeetCode) keeps whatever is in the editor
-      if (p.starter.cpp || p.starter.java) {
-        st.sols[0] = blankSol(p.title, { cpp: p.starter.cpp, java: p.starter.java }); st.sols[1] = null; st.active = 0;
+      if (p.starter.cpp || p.starter.java || p.starter.py) {
+        st.sols[0] = blankSol(p.title, { cpp: p.starter.cpp, java: p.starter.java, py: p.starter.py || '' }); st.sols[1] = null; st.active = 0;
       }
       renderProblem(p);
       setExample(0);
@@ -200,10 +202,12 @@
   // ---------------- code view ----------------
   const KW = {
     cpp: 'return|if|else|for|while|do|break|continue|const|new|class|struct|public|private|switch|case|default|throw|try|catch|true|false|nullptr|auto|int|long|bool|char|double|float|void|string|vector|unordered_map|map|set|unordered_set|using|namespace|static|template|typename|include|size_t',
-    java: 'return|if|else|for|while|do|break|continue|final|new|class|public|private|static|switch|case|default|throw|throws|try|catch|finally|true|false|null|int|long|boolean|char|double|float|void|String|List|Map|Set|import|this'
+    java: 'return|if|else|for|while|do|break|continue|final|new|class|public|private|static|switch|case|default|throw|throws|try|catch|finally|true|false|null|int|long|boolean|char|double|float|void|String|List|Map|Set|import|this',
+    py: 'def|return|if|elif|else|for|while|break|continue|class|import|from|as|in|not|and|or|is|None|True|False|try|except|finally|raise|with|pass|lambda|yield|global|nonlocal|assert|del|self'
   };
   function highlight(line, lang) {
-    const re = new RegExp('(\\/\\/.*$|#.*$)|("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|`(?:[^`\\\\]|\\\\.)*`)|\\b(' + (KW[lang] || KW.cpp) + ')\\b|\\b(\\d+(?:\\.\\d+)?)\\b', 'g');
+    const cmt = lang === 'py' ? '#.*$' : '\\/\\/.*$|#.*$';          // // is floor division in Python
+    const re = new RegExp('(' + cmt + ')|("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|`(?:[^`\\\\]|\\\\.)*`)|\\b(' + (KW[lang] || KW.cpp) + ')\\b|\\b(\\d+(?:\\.\\d+)?)\\b', 'g');
     let out = '', last = 0, m;
     while ((m = re.exec(line))) {
       out += esc(line.slice(last, m.index));
@@ -314,7 +318,7 @@
   }
   // compile and run one solution on the current input. Returns { run } or { error }.
   async function execSolution(sol, lang, btn, label) {
-    const name = lang === 'cpp' ? 'C++' : 'Java';
+    const name = LANG_NAME[lang];
     const msg = await entryFor(sol, lang);
     const entry = sol.entry[lang];
     if (!entry) return { error: (label ? label + ': ' : '') + (msg || 'No function found in your ' + name + ' code. Write a function (or a class Solution method) that takes the input and returns the answer.') };
@@ -632,7 +636,7 @@
     try {
       const h = await DSAHelper.health();
       st.helperOk = true; st.helperInfo = h;
-      const ok = [h.cpp ? 'C++' : null, h.java ? 'Java' : null].filter(Boolean).join(' + ');
+      const ok = [h.cpp ? 'C++' : null, h.java ? 'Java' : null, h.py ? 'Python' : null].filter(Boolean).join(' + ');
       chip.textContent = (h.hosted ? 'online runner: ' : 'helper: ') + (ok || 'connected, no compilers'); chip.className = 'chip ' + (ok ? 'ok' : 'bad');
       chip.title = [h.cpp || 'C++ compiler not found', h.java || 'Java JDK not found'].join('\n');
     } catch (e) {
@@ -692,7 +696,7 @@
     stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = e.entry || null;
     st.sols = [blankSol(e.sols[0].label, e.sols[0].codes), e.sols[1] ? blankSol(e.sols[1].label, e.sols[1].codes) : null];
     st.sols.forEach((s, i) => { if (s) s.entry = e.sols[i].entry || {}; });
-    st.lang = e.lang === 'java' ? 'java' : 'cpp'; st.active = 0;
+    st.lang = LANG_NAME[e.lang] ? e.lang : 'cpp'; st.active = 0;
     $('args').value = e.args; $('expected').value = e.expected; $('gen').value = e.gen; $('sizes').value = e.sizes;
     $('probeOut').classList.add('hidden');
     leaveView(true); renderLangs(); loadEditor(); renderTabs(); drawer.classList.add('hidden');

@@ -127,7 +127,7 @@ async function fromLeetCode(slug, url) {
   return {
     source: 'leetcode', title: q.title, difficulty: q.difficulty, url, statement: text.slice(0, 6000),
     entry: meta && (meta.name || meta.classname) || '', params: meta && meta.params || [], returns: meta && meta.return && meta.return.type || '',
-    examples: cases, starter: { cpp: snip('cpp'), java: snip('java') }, gen: meta && meta.params ? genFor(meta.params) : '',
+    examples: cases, starter: { cpp: snip('cpp'), java: snip('java'), py: snip('python3') }, gen: meta && meta.params ? genFor(meta.params) : '',
     note: design ? 'This looks like a class-design problem (several operations on one object). Only a single function call can be visualized, so paste a function-style solution.' : ''
   };
 }

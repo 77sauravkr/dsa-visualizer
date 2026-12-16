@@ -79,7 +79,7 @@ const readBody = req => new Promise((resolve, reject) => {
 async function api(req, res, url) {
   if (url === '/health') {
     const t = await exec.tools();
-    return send(res, 200, { ok: true, version: 1, hosted: PUBLIC, cpp: t.cpp, java: t.javaOk ? t.java : null, javac: t.javac });
+    return send(res, 200, { ok: true, version: 1, hosted: PUBLIC, cpp: t.cpp, java: t.javaOk ? t.java : null, javac: t.javac, py: t.py });
   }
   const body = JSON.parse(await readBody(req) || '{}');
   if (PUBLIC) {

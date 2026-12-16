@@ -58,7 +58,7 @@ Next, in this order:
    object from the constructor signature and calls each method by name with arguments parsed from that method's own signature.
 2. DONE (tests/program.test.js) Whole programs that read `cin` / `Scanner` (Coding Ninjas multi-test samples): run `main` with the input text as stdin, trace
    the statements inside it.
-3. Python: server-side `sys.settrace` tracer producing the same step format; add `python3` to the Dockerfile.
+3. DONE (helper/native/pytrace.py, tests/python.test.js) Python: server-side `sys.settrace` tracer producing the same step format; add `python3` to the Dockerfile.
 4. DONE (js/app.js compare, no engine change) Brute force vs optimal side by side: both runs on one scrubber, matching steps highlighted.
 5. Count `sort()` / `std::sort` as n log n steps instead of one.
 6. Share link (code + input in the URL hash) and "(cached)" badge on repeat runs.

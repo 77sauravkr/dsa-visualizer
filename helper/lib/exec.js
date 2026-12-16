@@ -8,6 +8,7 @@ const { buildCpp, listCpp } = require('./instrument-cpp.js');
 const { buildJava, listJava } = require('./instrument-java.js');
 
 const NATIVE = path.join(__dirname, '../native');
+const PYTRACE = path.join(NATIVE, 'pytrace.py');
 // Hosted mode (DSA_PUBLIC=1): the service runs strangers' code, so children get a scrubbed environment and hard resource limits.
 const PUBLIC = process.env.DSA_PUBLIC === '1';
 const CACHE = process.env.DSA_CACHE || path.join(os.homedir(), '.dsa-helper', 'cache');
@@ -37,9 +38,9 @@ const RUNTIME_VERSION = hash(['dsa.h', 'Trace.java', 'shim/bits/stdc++.h'].map(f
 let toolInfo = null;
 async function tools() {
   if (toolInfo) return toolInfo;
-  const [cpp, javac, java] = await Promise.all([sh('clang++', ['--version']), sh('javac', ['-version']), sh('java', ['-version'])]);
+  const [cpp, javac, java, py] = await Promise.all([sh('clang++', ['--version']), sh('javac', ['-version']), sh('java', ['-version']), sh('python3', ['--version'])]);
   const first = r => (r.code === 0 ? (r.out + r.err).split('\n')[0].trim() : null);
-  toolInfo = { cpp: first(cpp), javac: first(javac), java: first(java) };
+  toolInfo = { cpp: first(cpp), javac: first(javac), java: first(java), py: first(py) };
   toolInfo.javaOk = !!(toolInfo.javac && toolInfo.java);
   return toolInfo;
 }
@@ -114,6 +115,12 @@ async function prepare(lang, code, entry, instrument) {
     }
     return { lang, dir, built };
   }
+  if (lang === 'py') {
+    const dir = path.join(CACHE, 'py-' + hash(code));
+    const file = path.join(dir, 'src.py');
+    if (!fs.existsSync(file)) { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, code); } else { try { fs.utimesSync(dir, new Date(), new Date()); } catch (e) { /* ignore */ } }
+    return { lang, dir, file };
+  }
   throw new Error('Unsupported language: ' + lang);
 }
 
@@ -122,13 +129,18 @@ async function prepare(lang, code, entry, instrument) {
 const ul = (flag, v) => `ulimit ${flag} ${v} 2>/dev/null; `;
 const LIMITS_CPP = ul('-v', 1200000) + ul('-t', 25) + ul('-u', 256) + ul('-f', 50000);
 const LIMITS_JAVA = ul('-t', 40) + ul('-u', 256) + ul('-f', 50000);
+const LIMITS_PY = ul('-v', 1800000) + ul('-t', 40) + ul('-u', 256) + ul('-f', 50000);
 let seq = 0;
 async function runPrepared(prep, o) {
   const out = path.join(os.tmpdir(), `dsa-out-${process.pid}-${++seq}.json`);
   const control = `${o.mode === 'trace' ? 1 : 0} ${o.maxTrace || 3000} ${o.maxOps || 3000000} ${o.timeLimit || 8000} ${o.time ? 1 : 0}\n${o.argsJson}\n`;
   const t0 = Date.now();
   let r;
-  if (prep.lang === 'cpp') r = await sh('/bin/sh', ['-c', (PUBLIC ? LIMITS_CPP : '') + 'ulimit -s 60000 2>/dev/null; exec "$0" "$1"', prep.bin, out], { stdin: control, timeout: (o.timeLimit || 8000) + 12000 });
+  if (prep.lang === 'py') {
+    const ctl = JSON.stringify({ mode: o.mode === 'trace' ? 'trace' : 'count', maxTrace: o.maxTrace || 3000, maxOps: o.maxOps || 3000000, timeLimit: o.timeLimit || 8000, time: !!o.time, entry: o.entry, args: JSON.parse(o.argsJson || '[]') }) + '\n';
+    r = await sh('/bin/sh', ['-c', (PUBLIC ? LIMITS_PY : '') + 'exec python3 -u "$@"', 'py', PYTRACE, 'run', prep.file, out], { stdin: ctl, timeout: (o.timeLimit || 8000) + 14000 });
+  }
+  else if (prep.lang === 'cpp') r = await sh('/bin/sh', ['-c', (PUBLIC ? LIMITS_CPP : '') + 'ulimit -s 60000 2>/dev/null; exec "$0" "$1"', prep.bin, out], { stdin: control, timeout: (o.timeLimit || 8000) + 12000 });
   else r = await sh('/bin/sh', ['-c', (PUBLIC ? LIMITS_JAVA : '') + 'exec java "$@"', 'java', '-Xss256m'].concat(PUBLIC ? ['-Xmx300m'] : []).concat(['-XX:+UseSerialGC', '-XX:TieredStopAtLevel=4', '-cp', path.join(prep.dir, 'classes'), 'DsaMain', out]), { stdin: control, timeout: (o.timeLimit || 8000) + 14000 });
   const ms = Date.now() - t0;
   let data = null;
@@ -153,11 +165,11 @@ async function runPrepared(prep, o) {
 
 async function run(o) {
   const inst = await prepare(o.lang, o.code, o.entry, true);
-  const res = await runPrepared(inst, { mode: o.mode || 'trace', maxTrace: o.maxTrace, maxOps: o.maxOps, argsJson: JSON.stringify(o.args), timeLimit: o.timeLimit });
+  const res = await runPrepared(inst, { mode: o.mode || 'trace', maxTrace: o.maxTrace, maxOps: o.maxOps, argsJson: JSON.stringify(o.args), timeLimit: o.timeLimit, entry: o.entry });
   if (o.timeRaw && !res.error && !PUBLIC && o.entry !== 'main') {   // hosted: skip the second (uninstrumented) compile, it doubles the wait
     try {
       const raw = await prepare(o.lang, o.code, o.entry, false);
-      const rr = await runPrepared(raw, { mode: 'count', argsJson: JSON.stringify(o.args), time: true, timeLimit: 8000 });
+      const rr = await runPrepared(raw, { mode: 'count', argsJson: JSON.stringify(o.args), time: true, timeLimit: 8000, entry: o.entry });
       res.rawMs = rr.rawMs;
     } catch (e) { res.rawMs = null; }
   }
@@ -171,19 +183,35 @@ async function probe(o) {
   for (const run of o.runs) {
     if (Date.now() - t0 > (o.budgetMs || 60000)) { stopped = 'Time budget used up before n=' + run.n; break; }
     const argsJson = JSON.stringify(run.args);
-    const r = await runPrepared(inst, { mode: 'count', maxOps: o.maxOps || 3000000, argsJson, timeLimit: 6000 });
+    const r = await runPrepared(inst, { mode: 'count', maxOps: o.maxOps || 3000000, argsJson, timeLimit: 6000, entry: o.entry });
     if (r.error) { stopped = (r.error.limit ? 'Too slow at n=' + run.n + ' — ' : 'Error at n=' + run.n + ': ') + r.error.message; break; }
-    const rr = await runPrepared(raw, { mode: 'count', argsJson, time: true, timeLimit: 6000 });
+    const rr = await runPrepared(raw, { mode: 'count', argsJson, time: true, timeLimit: 6000, entry: o.entry });
     points.push({ n: run.n, ops: r.stats.steps, iters: r.stats.iters, calls: r.stats.calls, reads: 0, writes: 0, mapOps: 0, mem: r.stats.peakAux,
       depth: r.stats.maxDepth, ms: rr.rawMs, out: run.n <= 64 ? JSON.stringify(r.result) : null });
   }
   return { points, stopped };
 }
 
+// Python: the standard library's ast module does the parsing, in a child process
+async function listPy(code) {
+  const r = await sh('python3', [PYTRACE, 'analyze'], { stdin: code, timeout: 15000 });
+  let a; try { a = JSON.parse(r.out); } catch (e) { return { functions: [], indexMap: {}, error: 'Python 3 is not available on this machine.' + (r.err ? ' ' + r.err.split('\n')[0] : '') }; }
+  if (a.error) return { functions: [], indexMap: {}, hasError: true, error: a.error };
+  const lib = /^(ListNode|TreeNode|Solution)$/;
+  const designs = Object.values(a.classes).filter(c => !lib.test(c.name) && a.functions.some(f => f.cls === c.name && f.access === 'public'))
+    .map(c => ({ name: c.name, cls: c.name, params: [], design: true, ret: '', line: 0 }));
+  const hasMainFn = a.functions.some(f => f.name === 'main' && !f.cls);
+  const readsInput = /\binput\s*\(|sys\.stdin|raw_input/.test(code);
+  const programs = hasMainFn || !readsInput ? [] : [{ name: 'main', cls: null, params: [], program: true, ret: '', line: 0 }];
+  const fns = a.functions.map(f => (f.name === 'main' && !f.cls ? Object.assign(f, { program: true }) : f));
+  return { functions: fns.concat(designs, programs), indexMap: a.indexMap, hasError: false };
+}
+
 async function analyze(lang, code) {
   try {
     if (lang === 'cpp') return await listCpp(code);
     if (lang === 'java') return await listJava(code);
+    if (lang === 'py') return await listPy(code);
   } catch (e) { return { functions: [], indexMap: {}, error: e.message }; }
   return { functions: [], indexMap: {}, error: 'Unsupported language' };
 }

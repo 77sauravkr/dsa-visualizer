@@ -1,6 +1,6 @@
 # DSA Visualizer
 
-Paste a LeetCode link (or write your own solution in C++ or Java), and and watch it run step by step: current line, variables,
+Paste a LeetCode link (or write your own solution in C++, Java or Python), and and watch it run step by step: current line, variables,
 arrays with pointer arrows, 2D DP tables, hash maps/sets, linked lists, trees, stacks and the recursion call stack.
 It counts what your code actually does (steps, loop iterations, calls, memory), runs it on growing inputs to work out
 time and space complexity, and compares brute force against the optimal solution. **No AI API, no account, no cost.**
@@ -11,6 +11,7 @@ time and space complexity, and compares brute force against the optimal solution
 |---|---|---|
 | C++ | the **local helper** on your computer (`clang++`/`g++`) | `node helper/server.js` |
 | Java | the **local helper** (`javac` + `java`) | `node helper/server.js` |
+| Python | the **local helper** (`python3`, traced with `sys.settrace`) | `node helper/server.js` |
 
 C++ and Java cannot be compiled inside a browser tab in any practical way, so a small helper on your own machine does it.
 The helper only listens on `127.0.0.1`, rejects requests from other websites, and requires a secret token.
@@ -43,7 +44,7 @@ The extension asks for two permissions only: `storage` and access to `http://127
 
 ## Tests
 ```bash
-node --test tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js   # unit + 6 examples x 3 languages
+node --test tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js   # unit + 6 examples x 3 languages
 node tests/sheet/run.js                                                           # the Striver-sheet corpus
 node tests/sheet/run.js batch7 --no-probe                                          # one batch, no complexity probes
 ```
