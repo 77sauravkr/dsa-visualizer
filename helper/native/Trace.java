@@ -63,17 +63,27 @@ public class Trace {
     if (iters + steps > maxOps * 2) throw new Limit("Stopped after " + maxOps + " steps (infinite loop or input too large?)");
     if ((iters & 4095) == 0 && timedOut()) throw new Limit("Time limit reached (infinite loop or input too large?)");
   }
-  public static void enter(String name, int line, String names, Object[] vals) {
+  // the first np names are the call's arguments, the rest are the object's fields (state, not arguments)
+  static String argsOnly(String names, Object[] vals, int np) {
+    if (names.isEmpty()) return "{}";
+    String[] n = names.split(",");
+    if (np >= n.length) return vars(names, vals);
+    StringBuilder sb = new StringBuilder("{");
+    for (int i = 0; i < np; i++) { if (i > 0) sb.append(','); sb.append('"').append(n[i]).append("\":"); ser(sb, vals[i], 0); }
+    return sb.append('}').toString();
+  }
+  public static void enter(String name, int line, String names, Object[] vals) { enter(name, line, names, vals, vals.length); }
+  public static void enter(String name, int line, String names, Object[] vals, int np) {
     calls++;
     if (stack.size() + 1 > maxDepth) maxDepth = stack.size() + 1;
     if (stack.size() > 12000) throw new Limit("Recursion deeper than 12,000 frames (missing base case?)");
     if ((calls & 1023) == 0 && timedOut()) throw new Limit("Time limit reached (deep or endless recursion?)");
     Frame f = new Frame(); f.np = vals.length; f.name = name; f.line = line;
     if (recording()) {
-      f.rec = true; f.id = ++fid; f.args = vars(names, vals); f.lastVars = f.args; table.add(f);
+      f.rec = true; f.id = ++fid; f.lastVars = vars(names, vals); f.args = argsOnly(names, vals, np); table.add(f);
     }
     stack.add(f);
-    if (f.rec) stepsJson.add("{\"k\":\"c\",\"line\":" + line + ",\"vars\":" + f.args + ",\"stack\":" + stackIds() + "}");
+    if (f.rec) stepsJson.add("{\"k\":\"c\",\"line\":" + line + ",\"vars\":" + f.lastVars + ",\"stack\":" + stackIds() + "}");
   }
   public static <T> T ret(T v) {
     if (trace && !stack.isEmpty() && stack.get(stack.size() - 1).rec) {

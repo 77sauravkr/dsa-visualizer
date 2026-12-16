@@ -81,12 +81,9 @@ async function analyzeJava(src, wantInstrument) {
     }
   }
 
-  function handleMethod(m, cls) {
-    const body = m.childForFieldName('body'); const nameNode = m.childForFieldName('name');
-    if (!nameNode) return;
-    const name = nameNode.text;
-    const typeNode = m.childForFieldName('type');
-    const mods = m.namedChildren.find(c => c.type === 'modifiers');
+  const classes = {};            // class name -> { fields: [{name, isStatic}], ctors: [{params, access}] } for class-design problems
+  const accessOf = mods => (mods && /\bprivate\b/.test(mods.text)) ? 'private' : 'public';   // package-private is callable from the driver
+  function parseParams(m) {
     const params = [];
     const pl = m.childForFieldName('parameters');
     if (pl) for (let i = 0; i < pl.namedChildCount; i++) {
@@ -100,12 +97,25 @@ async function analyzeJava(src, wantInstrument) {
         params.push({ type: (t ? t.text : '') + '[]', name: vd && vd.childForFieldName('name') ? vd.childForFieldName('name').text : null });
       }
     }
-    const f = { name, cls, params, ret: typeNode ? typeNode.text : '', line: m.startPosition.row + 1, isStatic: !!mods && /\bstatic\b/.test(mods.text), isAbstract: !body };
+    return params;
+  }
+  function handleMethod(m, cls) {
+    const body = m.childForFieldName('body'); const nameNode = m.childForFieldName('name');
+    if (!nameNode) return;
+    const name = nameNode.text;
+    const typeNode = m.childForFieldName('type');
+    const mods = m.namedChildren.find(c => c.type === 'modifiers');
+    const params = parseParams(m);
+    const f = { name, cls, params, access: accessOf(mods), ret: typeNode ? typeNode.text : '', line: m.startPosition.row + 1, isStatic: !!mods && /\bstatic\b/.test(mods.text), isAbstract: !body };
     if (name !== 'main' || params.length !== 1) functions.push(f);
     if (!wantInstrument || !body || (name === 'main' && params.length === 1)) return;
     const pn = params.filter(p => p.name).map(p => p.name);
+    const nParams = pn.length;
+    // the object's fields are shown too (they are the state of a design problem); static methods only see static fields
+    const fl = cls && classes[cls] ? classes[cls].fields.filter(x => (!f.isStatic || x.isStatic) && !pn.includes(x.name)).map(x => x.name) : [];
+    pn.push(...fl);
     scopes.push(pn.slice());
-    ins(body.startIndex + 1, `Trace.enter("${name}",${f.line},"${pn.join(',')}",new Object[]{${pn.join(',')}});try{`);
+    ins(body.startIndex + 1, `Trace.enter("${name}",${f.line},"${pn.join(',')}",new Object[]{${pn.join(',')}},${nParams});try{`);
     stmtList(body);
     ins(body.endIndex - 1, '}finally{Trace.exit();}');
     scopes.pop();
@@ -117,7 +127,21 @@ async function analyzeJava(src, wantInstrument) {
       case 'class_declaration': case 'interface_declaration': case 'enum_declaration': case 'record_declaration': {
         const nm = n.childForFieldName('name'); const name = nm ? nm.text : null;
         if (name === 'ListNode') definesList = true; if (name === 'TreeNode') definesTree = true;
+        const cbody = n.childForFieldName('body');
+        if (name && cbody && n.type === 'class_declaration') {
+          const info = classes[name] = { name, fields: [], ctors: [] };
+          for (let i = 0; i < cbody.namedChildCount; i++) {
+            const c = cbody.namedChild(i);
+            if (c.type !== 'field_declaration') continue;
+            const mods = c.namedChildren.find(x => x.type === 'modifiers');
+            for (const d of c.namedChildren) if (d.type === 'variable_declarator') { const nm = d.childForFieldName('name'); if (nm) info.fields.push({ name: nm.text, isStatic: !!mods && /\bstatic\b/.test(mods.text) }); }
+          }
+        }
         for (let i = 0; i < n.namedChildCount; i++) walk(n.namedChild(i), name || cls);
+        return;
+      }
+      case 'constructor_declaration': {
+        if (cls && classes[cls]) { const mods = n.namedChildren.find(c => c.type === 'modifiers'); classes[cls].ctors.push({ params: parseParams(n), access: accessOf(mods) }); }
         return;
       }
       case 'lambda_expression': case 'object_creation_expression': return;
@@ -147,7 +171,7 @@ async function analyzeJava(src, wantInstrument) {
 
   const code = wantInstrument ? applyEdits(src, edits) : src;
   const publicClass = (src.match(/public\s+(?:final\s+|abstract\s+)*(?:class|interface|enum|record)\s+(\w+)/) || [])[1] || null;
-  return { code, functions, indexMap, usesList, usesTree, definesList, definesTree, publicClass, hasError: root.hasError };
+  return { code, functions, classes, indexMap, usesList, usesTree, definesList, definesTree, publicClass, hasError: root.hasError };
 }
 
 // ---------- type conversion code generation for the driver
@@ -241,17 +265,72 @@ ${lt}${methods.join('\n')}
 `;
 }
 
+// Class-design problems: [ops, args] in, list of return values out (see the C++ driver).
+function buildDesignDriver(info, a) {
+  const { conv, methods } = makeConv();
+  const cls = info.name;
+  const tryBranch = (params, build) => {
+    try { return build(params.map((p, i) => ({ decl: `final ${p.type} p${i} = ${conv(p.type, `a.get(${i})`)};`, name: 'p' + i }))); } catch (e) { return ''; }
+  };
+  const ctorBranches = (info.ctors.length ? info.ctors.filter(c => c.access === 'public') : [{ params: [] }]).map(c => tryBranch(c.params, ps =>
+    `if (!done && a.size() == ${c.params.length}) { ${ps.map(x => x.decl).join(' ')} obj = new ${cls}(${ps.map(x => x.name).join(', ')}); done = true; }`)).filter(Boolean);
+  const seen = new Set();
+  const calls = a.functions.filter(f => f.cls === cls && f.access === 'public' && !f.isStatic && !f.isAbstract).filter(f => { const k = f.name + '/' + f.params.length; if (seen.has(k)) return false; seen.add(k); return true; })
+    .map(f => tryBranch(f.params, ps => {
+      const call = `obj.${f.name}(${ps.map(x => x.name).join(', ')})`;
+      return `if (!done && op.equals("${f.name}") && a.size() == ${f.params.length}) { ${ps.map(x => x.decl).join(' ')} ${f.ret.trim() === 'void' ? `${call}; out.add(null);` : `out.add(${call});`} done = true; }`;
+    })).filter(Boolean);
+  let helpers = '';
+  if (a.usesList && !a.definesList) helpers += 'class ListNode { int val; ListNode next; ListNode() {} ListNode(int val) { this.val = val; } ListNode(int val, ListNode next) { this.val = val; this.next = next; } }\n';
+  if (a.usesTree && !a.definesTree) helpers += 'class TreeNode { int val; TreeNode left; TreeNode right; TreeNode() {} TreeNode(int val) { this.val = val; } TreeNode(int val, TreeNode left, TreeNode right) { this.val = val; this.left = left; this.right = right; } }\n';
+  const lt = 'static Object listFrom(Object e) { return null; }\nstatic Object treeFrom(Object e) { return null; }\n';
+  return `import java.util.*;
+${helpers}public class DsaMain {
+${a.usesList || a.usesTree ? '' : lt}${methods.join('\n')}
+  public static void main(String[] argv) throws Exception {
+    Trace.drive(argv, (jargs) -> {
+      if (jargs.size() < 2) throw new RuntimeException("a design problem takes two inputs: the list of operations, then the list of their arguments");
+      final List<Object> ops = Trace.list(jargs.get(0)); final List<Object> al = Trace.list(jargs.get(1));
+      if (ops.size() != al.size()) throw new RuntimeException("the operations list and the arguments list must have the same length");
+      return new Trace.Prepared() {
+        public Object call() throws Throwable {
+          List<Object> out = new ArrayList<>(); ${cls} obj = null;
+          for (int i = 0; i < ops.size(); i++) {
+            String op = String.valueOf(ops.get(i)); List<Object> a = Trace.list(al.get(i)); boolean done = false;
+            if (i == 0) {
+              ${ctorBranches.join(' ')}
+              if (!done) throw new RuntimeException("no public constructor of ${cls} takes " + a.size() + " argument(s)");
+              out.add(null);
+            } else {
+              ${calls.join(' ')}
+              if (!done) throw new RuntimeException("${cls} has no public method \\"" + op + "\\" taking " + a.size() + " argument(s)");
+            }
+          }
+          return out;
+        }
+        public Object[] args() { return new Object[]{}; }
+      };
+    });
+  }
+}
+`;
+}
+
 async function buildJava(src, entryName, instrument) {
   const a = await analyzeJava(src, instrument);
   const entry = a.functions.find(f => f.name === entryName && !f.isAbstract);
-  if (!entry) throw new Error(`Method "${entryName}" was not found in your Java code.`);
-  const driver = buildDriver(entry, a);
+  const design = !entry && a.classes[entryName] ? a.classes[entryName] : null;
+  if (!entry && !design) throw new Error(`Method "${entryName}" was not found in your Java code.`);
+  const driver = design ? buildDesignDriver(design, a) : buildDriver(entry, a);
   const userFile = (a.publicClass || 'UserCode') + '.java';
-  return { userFile, user: IMPORTS + a.code, driver, entry, functions: a.functions, indexMap: a.indexMap };
+  return { userFile, user: IMPORTS + a.code, driver, entry: entry || { name: entryName, design: true }, functions: a.functions, indexMap: a.indexMap };
 }
 async function listJava(src) {
   const a = await analyzeJava(src, false);
-  return { functions: a.functions.filter(f => !f.isAbstract), indexMap: a.indexMap, hasError: a.hasError };
+  const fns = a.functions.filter(f => !f.isAbstract);
+  const designs = Object.values(a.classes).filter(c => !/^(ListNode|TreeNode)$/.test(c.name) && fns.some(f => f.cls === c.name && f.access === 'public' && !f.isStatic))
+    .map(c => ({ name: c.name, cls: c.name, params: [], design: true, ret: '', line: 0 }));
+  return { functions: fns.concat(designs), indexMap: a.indexMap, hasError: a.hasError };
 }
 
 module.exports = { buildJava, listJava };

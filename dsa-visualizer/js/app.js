@@ -44,6 +44,14 @@
   let entryTimer;
   function scheduleEntryRefresh() { clearTimeout(entryTimer); entryTimer = setTimeout(refreshEntry, 450); }
 
+  // LeetCode "design" input: first value = operation names, second = their argument lists. Returns the class name (first operation).
+  function designClass() {
+    try {
+      const v = parseArgs($('args').value).lits.map(lit);
+      if (v.length >= 2 && Array.isArray(v[0]) && v[0].length && v[0].every(x => typeof x === 'string') && Array.isArray(v[1]) && v[1].every(Array.isArray) && v[0].length === v[1].length) return v[0][0];
+    } catch (e) { /* not design input */ }
+    return null;
+  }
   // pick the function the user most likely wants to call: defined once, never called (not a helper / recursive)
   function pickEntry(fns, src) {
     const uncalled = fns.filter(f => (src.match(new RegExp('\\b' + f + '\\s*\\(', 'g')) || []).length <= 1);
@@ -67,13 +75,16 @@
     if (lang !== st.lang || sol !== cur()) return;
     showErr(msg);
     const fns = sol.fns[lang] || [];
-    if (!fns.includes(sol.entry[lang])) sol.entry[lang] = (st.exampleEntry && fns.includes(st.exampleEntry)) ? st.exampleEntry : pickEntry(fns, code(sol));
+    const dc = designClass();                      // input is ["LRUCache","put",...] + [[2],[1,1],...]: drive that class
+    if (dc && fns.includes(dc)) sol.entry[lang] = dc;
+    else if (!fns.includes(sol.entry[lang])) sol.entry[lang] = (st.exampleEntry && fns.includes(st.exampleEntry)) ? st.exampleEntry : pickEntry(fns, code(sol));
     const sel = $('entrySel');
     sel.innerHTML = fns.map(f => `<option>${esc(f)}</option>`).join('') || '<option value="">—</option>';
     sel.value = sol.entry[lang] || '';
     return msg;
   }
   function showErr(msg) { const e = $('codeErr'); if (msg) { e.textContent = msg; e.classList.remove('hidden'); } else e.classList.add('hidden'); }
+  $('args').addEventListener('input', scheduleEntryRefresh);
   $('entrySel').addEventListener('change', e => { cur().entry[st.lang] = e.target.value; });
 
   // ---------------- language + tabs ----------------

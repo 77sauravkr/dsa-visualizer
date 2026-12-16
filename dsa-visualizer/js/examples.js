@@ -477,6 +477,58 @@ public:
         return nums;
     }
 }` }
+  },
+  {
+    name: 'LRU Cache — class design (operations list)', entry: 'LRUCache',
+    args: '["LRUCache", "put", "put", "get", "put", "get", "put", "get", "get", "get"]\n[[2], [1, 1], [2, 2], [1], [3, 3], [2], [4, 4], [1], [3], [4]]',
+    expected: '[null, null, null, 1, null, -1, null, -1, 3, 4]',
+    gen: 'n => [["LRUCache"].concat(Array.from({length: n}, () => "put")), [[n]].concat(Array.from({length: n}, (_, i) => [i, i]))]', sizes: '8, 16, 32, 64, 128, 256, 512',
+    a: { label: 'Linked-hash LRU', js: '',
+      cpp: `class LRUCache {
+    int cap;
+    list<pair<int, int>> order;                       // front = most recently used
+    unordered_map<int, list<pair<int, int>>::iterator> where;
+public:
+    LRUCache(int capacity) {
+        cap = capacity;
+    }
+    int get(int key) {
+        if (!where.count(key)) return -1;
+        order.splice(order.begin(), order, where[key]);
+        return where[key]->second;
+    }
+    void put(int key, int value) {
+        if (where.count(key)) {
+            where[key]->second = value;
+            order.splice(order.begin(), order, where[key]);
+            return;
+        }
+        if ((int)order.size() == cap) {
+            where.erase(order.back().first);
+            order.pop_back();
+        }
+        order.push_front({key, value});
+        where[key] = order.begin();
+    }
+};`,
+      java: `class LRUCache {
+    private final int cap;
+    private final LinkedHashMap<Integer, Integer> map = new LinkedHashMap<>();   // oldest first
+    public LRUCache(int capacity) {
+        cap = capacity;
+    }
+    public int get(int key) {
+        if (!map.containsKey(key)) return -1;
+        int v = map.remove(key);
+        map.put(key, v);
+        return v;
+    }
+    public void put(int key, int value) {
+        if (map.containsKey(key)) map.remove(key);
+        else if (map.size() == cap) map.remove(map.keySet().iterator().next());
+        map.put(key, value);
+    }
+}` }
   }
 ];
 if (typeof module === 'object' && module.exports) module.exports = globalThis.DSA_EXAMPLES;

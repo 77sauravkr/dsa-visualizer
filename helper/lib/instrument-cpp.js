@@ -119,23 +119,8 @@ async function analyzeCpp(src, wantInstrument, entryName) {
     const id = firstIdent(unwrapDeclarator(d).node); if (id) out.push(id.text);
   }
 
-  function handleFunction(fn, cls) {
-    let d = fn.childForFieldName('declarator');
-    const wrap = unwrapDeclarator(d); d = wrap.node;
-    if (!d || d.type !== 'function_declarator') return;
-    const nameNode = d.childForFieldName('declarator');
-    if (!nameNode) return;
-    let name = nameNode.text;
-    if (nameNode.type === 'qualified_identifier') name = nameNode.text.split('::').pop();
-    if (nameNode.type === 'operator_name' || nameNode.type === 'destructor_name' || name.startsWith('~') || name.startsWith('operator')) return;
-    if (cls && name === cls) return;                                  // constructor
-    if (SKIP_NAMES.has(name)) return;
-    const body = fn.childForFieldName('body');
-    if (!body || body.type !== 'compound_statement') return;
-    const ctor = fn.namedChildren.some(c => c.type === 'field_initializer_list');
-    if (ctor) return;
-    const typeNode = fn.childForFieldName('type');
-    const quals = fn.namedChildren.filter(c => c.type === 'type_qualifier' || c.type === 'storage_class_specifier').map(c => c.text);
+  const classes = {};            // class name -> { fields, ctors, struct } : used to drive class-design problems (LRUCache, MinStack, ...)
+  function parseParams(d) {
     const params = [];
     const pl = d.childForFieldName('parameters');
     if (pl) for (let i = 0; i < pl.namedChildCount; i++) {
@@ -147,14 +132,40 @@ async function analyzeCpp(src, wantInstrument, entryName) {
       const isConst = p.namedChildren.some(c => c.type === 'type_qualifier' && c.text === 'const');
       params.push({ type: t ? t.text : '', name: id ? id.text : null, ptr: info.ptr, ref: info.ref, rref: info.rref, isConst, array: info.array });
     }
-    const f = { name, cls: cls || null, params, ret: typeNode ? typeNode.text + '*'.repeat(wrap.ptr) : '', line: fn.startPosition.row + 1,
+    return params;
+  }
+  function handleFunction(fn, cls, access) {
+    let d = fn.childForFieldName('declarator');
+    const wrap = unwrapDeclarator(d); d = wrap.node;
+    if (!d || d.type !== 'function_declarator') return;
+    const nameNode = d.childForFieldName('declarator');
+    if (!nameNode) return;
+    let name = nameNode.text;
+    if (nameNode.type === 'qualified_identifier') name = nameNode.text.split('::').pop();
+    if (nameNode.type === 'operator_name' || nameNode.type === 'destructor_name' || name.startsWith('~') || name.startsWith('operator')) return;
+    if (cls && name === cls) {                                        // constructor
+      if (classes[cls]) classes[cls].ctors.push({ params: parseParams(d), access: access || 'public' });
+      return;
+    }
+    if (SKIP_NAMES.has(name)) return;
+    const body = fn.childForFieldName('body');
+    if (!body || body.type !== 'compound_statement') return;
+    const ctor = fn.namedChildren.some(c => c.type === 'field_initializer_list');
+    if (ctor) return;
+    const typeNode = fn.childForFieldName('type');
+    const quals = fn.namedChildren.filter(c => c.type === 'type_qualifier' || c.type === 'storage_class_specifier').map(c => c.text);
+    const params = parseParams(d);
+    const f = { name, cls: cls || null, params, access: access || 'public', ret: typeNode ? typeNode.text + '*'.repeat(wrap.ptr) : '', line: fn.startPosition.row + 1,
       isStatic: quals.includes('static'), constexpr: quals.includes('constexpr') || quals.includes('consteval') };
     functions.push(f);
     if (!wantInstrument || f.constexpr) return;
     const names = f.params.filter(p => p.name).map(p => p.name);
+    // member functions also show the object's fields (that is the whole point of a design problem)
+    const fields = cls && classes[cls] && !f.isStatic ? classes[cls].fields.filter(x => !names.includes(x)) : [];
+    names.push(...fields);
     scopes.push(names.slice());
     curRet = f.ret;
-    ins(body.startIndex + 1, `dsa::Frame __dsa_f("${name}",${f.line},${names.length},[&](dsa::Snap& __dsa_s){${names.map(n => `__dsa_s.v("${n}",${n});`).join('')}});`);
+    ins(body.startIndex + 1, `dsa::Frame __dsa_f("${name}",${f.line},${f.params.filter(p => p.name).length},[&](dsa::Snap& __dsa_s){${names.map(n => `__dsa_s.v("${n}",${n});`).join('')}});`);
     stmtList(body);
     scopes.pop();
   }
@@ -164,7 +175,29 @@ async function analyzeCpp(src, wantInstrument, entryName) {
       case 'function_definition': handleFunction(n, cls); return;
       case 'class_specifier': case 'struct_specifier': {
         const nm = n.childForFieldName('name'); const name = nm ? nm.text : null;
-        if (n.childForFieldName('body')) { if (name === 'ListNode') definesList = true; if (name === 'TreeNode') definesTree = true; }
+        const body = n.childForFieldName('body');
+        if (body) { if (name === 'ListNode') definesList = true; if (name === 'TreeNode') definesTree = true; }
+        if (body && name) {
+          const info = classes[name] = { name, struct: n.type === 'struct_specifier', fields: [], ctors: [] };
+          for (let i = 0; i < body.namedChildCount; i++) {
+            const c = body.namedChild(i);
+            if (c.type !== 'field_declaration') continue;
+            for (const dcl of fieldChildren(c, 'declarator')) {
+              const u = unwrapDeclarator(dcl).node;
+              if (!u || u.type === 'function_declarator') continue;
+              let id = u.type === 'field_identifier' ? u : null;
+              if (!id) (function f(x) { if (!id && x) { if (x.type === 'field_identifier') id = x; else for (let k = 0; k < x.namedChildCount; k++) f(x.namedChild(k)); } })(u);
+              if (id) info.fields.push(id.text);
+            }
+          }
+          let access = info.struct ? 'public' : 'private';
+          for (let i = 0; i < body.namedChildCount; i++) {
+            const c = body.namedChild(i);
+            if (c.type === 'access_specifier') { access = c.text.replace(':', '').trim(); continue; }
+            if (c.type === 'function_definition') handleFunction(c, name, access); else walk(c, name);
+          }
+          return;
+        }
         for (let i = 0; i < n.namedChildCount; i++) walk(n.namedChild(i), name || cls);
         return;
       }
@@ -199,7 +232,7 @@ async function analyzeCpp(src, wantInstrument, entryName) {
 
   const hasError = root.hasError;
   const code = wantInstrument ? applyEdits(src, edits) : src;
-  return { code, functions, indexMap, usesList, usesTree, definesList, definesTree, hasError };
+  return { code, functions, classes, indexMap, usesList, usesTree, definesList, definesTree, hasError };
 }
 
 function pickEntry(functions, entryName) {
@@ -240,6 +273,52 @@ size_t cells_tree(TreeNode* p) { size_t c = 0; std::vector<TreeNode*> st{p}; whi
 `;
   else s += 'TreeNode* tree_from(const J&) { return nullptr; } string ser_tree(TreeNode*) { return "null"; } size_t cells_tree(TreeNode*) { return 0; }\n';
   return s + '}\n';
+}
+
+// Class-design problems: input is [ops, args] like LeetCode ("LRUCache","put","get" / [[2],[1,1],[1]]); the first op builds the object,
+// every other op calls the public method of that name, and the output is the list of return values (null for void).
+const supportedParam = p => !(p.ptr > 0 && !/^(ListNode|TreeNode)$/.test(p.type.trim())) && !p.rref;
+function buildDesignDriver(info, methods) {
+  const cls = info.name;
+  const branch = (params, body) => {
+    const conv = params.map((p, i) => `auto a${i} = dsa::from<${p.type + '*'.repeat(p.ptr)}>(a[${i}]);`).join(' ');
+    return `{ ${conv} ${body(params.map((_, i) => 'a' + i).join(', '))} done = true; }`;
+  };
+  const pubCtors = info.ctors.filter(c => c.access === 'public' && c.params.every(supportedParam));
+  const ctorBranches = pubCtors.map(c => `if (!done && a.size() == ${c.params.length}) ${branch(c.params, args => `obj.reset(new ${cls}(${args}));`)}`);
+  if (!info.ctors.length) ctorBranches.push(`if (!done && a.empty()) { obj.reset(new ${cls}()); done = true; }`);
+  const seen = new Set();
+  const ms = methods.filter(f => f.cls === cls && f.access === 'public' && !f.isStatic && f.params.every(supportedParam)).filter(f => { const k = f.name + '/' + f.params.length; if (seen.has(k)) return false; seen.add(k); return true; });
+  const callBranches = ms.map(f => `if (!done && op == "${f.name}" && a.size() == ${f.params.length}) ` + branch(f.params, args =>
+    f.ret.trim() === 'void' ? `obj->${f.name}(${args});` : `auto r = obj->${f.name}(${args}); if (ser) { piece.clear(); dsa::ser(piece, r, 0); }`));
+  return `
+static void dsa_run(const std::vector<dsa::J>& args, bool ser, std::string& res, std::string& after) {
+  if (args.size() < 2) throw std::runtime_error("a design problem takes two inputs: the list of operations, then the list of their arguments");
+  const auto& ops = args[0].a; const auto& al = args[1].a;
+  if (ops.size() != al.size()) throw std::runtime_error("the operations list and the arguments list must have the same length");
+  std::unique_ptr<${cls}> obj; std::string out = "{\\"t\\":\\"a\\",\\"n\\":" + std::to_string(ops.size()) + ",\\"v\\":[";
+  for (size_t i = 0; i < ops.size(); i++) {
+    const std::string& op = ops[i].s; const auto& a = al[i].a;
+    std::string piece = "null"; bool done = false;
+    if (i == 0) {
+      ${ctorBranches.join(' ')}
+      if (!done) throw std::runtime_error("no public constructor of ${cls} takes " + std::to_string(a.size()) + " argument(s)");
+    } else {
+      ${callBranches.join(' ')}
+      if (!done) throw std::runtime_error("${cls} has no public method \"" + op + "\" taking " + std::to_string(a.size()) + " argument(s)");
+    }
+    if (i) out += ','; out += piece;
+  }
+  out += "]}";
+  if (ser) { res = out; after = "null"; }
+}
+static double dsa_time(const std::vector<dsa::J>& args) {
+  auto t0 = std::chrono::steady_clock::now();
+  std::string r, af; dsa_run(args, false, r, af);
+  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+}
+int main(int argc, char** argv) { return dsa::drive(argc, argv, dsa_run, dsa_time); }
+`;
 }
 
 function buildDriver(entry) {
@@ -283,17 +362,21 @@ int main(int argc, char** argv) { return dsa::drive(argc, argv, dsa_run, dsa_tim
 async function buildCpp(src, entryName, instrument) {
   const a = await analyzeCpp(src, instrument, entryName);
   const entry = pickEntry(a.functions, entryName);
-  if (!entry) throw new Error(`Function "${entryName}" was not found in your C++ code.`);
-  let pre = '#include "dsa.h"\nusing namespace std;\n';
+  const design = !entry && a.classes[entryName] ? a.classes[entryName] : null;
+  if (!entry && !design) throw new Error(`Function "${entryName}" was not found in your C++ code.`);
+  let pre = '#include "dsa.h"\n#include <memory>\nusing namespace std;\n';
   if (a.usesList && !a.definesList) pre += LIST_DEF;
   if (a.usesTree && !a.definesTree) pre += TREE_DEF;
-  const full = pre + '#define main __dsa_user_main\n#line 1\n' + a.code + '\n#undef main\n#line 1000000\n' + listTreeHelpers(a) + buildDriver(entry);
-  return { source: full, entry, functions: a.functions, indexMap: a.indexMap };
+  const full = pre + '#define main __dsa_user_main\n#line 1\n' + a.code + '\n#undef main\n#line 1000000\n' + listTreeHelpers(a) + (design ? buildDesignDriver(design, a.functions) : buildDriver(entry));
+  return { source: full, entry: entry || { name: entryName, design: true }, functions: a.functions, indexMap: a.indexMap };
 }
 
 async function listCpp(src) {
   const a = await analyzeCpp(src, false);
-  return { functions: a.functions, indexMap: a.indexMap, hasError: a.hasError };
+  // a class that is built and then driven by method calls can be chosen as the entry (LeetCode "design" problems)
+  const designs = Object.values(a.classes).filter(c => !/^(ListNode|TreeNode)$/.test(c.name) && a.functions.some(f => f.cls === c.name && f.access === 'public'))
+    .map(c => ({ name: c.name, cls: c.name, params: [], design: true, ret: '', line: 0 }));
+  return { functions: a.functions.concat(designs), indexMap: a.indexMap, hasError: a.hasError };
 }
 
 module.exports = { buildCpp, listCpp };

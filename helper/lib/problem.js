@@ -117,15 +117,16 @@ async function fromLeetCode(slug, url) {
   if (!q) throw new Error('LeetCode has no problem called "' + slug + '". Check the link.');
   let meta = null; try { meta = JSON.parse(q.metaData); } catch (e) { /* design problems have no usable meta */ }
   const text = htmlToText(q.content || '');
-  const outs = []; const re = /Output\s*:\s*([^\n]+)/g; let m;
+  const outs = []; const re = /(?:^|\n)Output\s*:?[ \t]*(?:\n\s*)?([^\n]+)/g; let m;  // "Output: 3" and the design form "Output\n[null, 1]"
   while ((m = re.exec(text))) outs.push(m[1].trim());
   const per = meta && meta.params ? meta.params.length : 0;
   const cases = (q.exampleTestcaseList || []).map((t, i) => ({ args: t.split('\n').slice(0, per || undefined), expected: outs[i] || '' }));
   const snip = l => ((q.codeSnippets || []).find(c => c.langSlug === l) || {}).code || '';
-  const design = !meta || meta.manual || !meta.name || meta.systemdesign;
+  const isDesign = !!(meta && meta.classname);           // LRU Cache, MinStack, Trie ...: operations on one object
+  const design = !meta || (!isDesign && (meta.manual || !meta.name));
   return {
     source: 'leetcode', title: q.title, difficulty: q.difficulty, url, statement: text.slice(0, 6000),
-    entry: meta && meta.name || '', params: meta && meta.params || [], returns: meta && meta.return && meta.return.type || '',
+    entry: meta && (meta.name || meta.classname) || '', params: meta && meta.params || [], returns: meta && meta.return && meta.return.type || '',
     examples: cases, starter: { cpp: snip('cpp'), java: snip('java') }, gen: meta && meta.params ? genFor(meta.params) : '',
     note: design ? 'This looks like a class-design problem (several operations on one object). Only a single function call can be visualized, so paste a function-style solution.' : ''
   };

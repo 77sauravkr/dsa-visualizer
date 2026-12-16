@@ -215,10 +215,12 @@ template <class T> size_t cells(const T& x) {
 // ------------------------------------------------------------ snapshots passed to hooks
 struct Snap {
   bool ser_mode; string* out = nullptr; size_t total = 0; bool first = true;
+  size_t np = (size_t)-1, cnt = 0, cut = (size_t)-1;     // the first np variables are the call's arguments; cut marks where they end in *out
   template <class T> void v(const char* name, const T& x) {
     if (ser_mode) {
       if (!first) *out += ',';
       first = false; *out += '"'; *out += name; *out += "\":"; ser(*out, x, 0);
+      if (++cnt == np) cut = out->size();
     } else total += cells(x);
   }
 };
@@ -269,10 +271,11 @@ struct Frame {
     FrameRec* r = nullptr;
     if (recording()) {
       st.table.emplace_back(); r = &st.table.back(); r->id = ++st.fid; r->name = name; r->line = line;
-      string vars; Snap s{true, &vars}; f(s); r->args = "{" + vars + "}"; r->lastVars = r->args;
+      string vars; Snap s{true, &vars}; s.np = np; if (np == 0) s.cut = 0; f(s);
+      r->lastVars = "{" + vars + "}"; r->args = s.cut == (size_t)-1 ? r->lastVars : "{" + vars.substr(0, s.cut) + "}";   // member fields are state, not arguments
     }
     st.stack.push_back({r, np}); pushed = true;
-    if (r) st.stepsJson.push_back("{\"k\":\"c\",\"line\":" + std::to_string(line) + ",\"vars\":" + r->args + ",\"stack\":" + stackIds() + "}");
+    if (r) st.stepsJson.push_back("{\"k\":\"c\",\"line\":" + std::to_string(line) + ",\"vars\":" + r->lastVars + ",\"stack\":" + stackIds() + "}");
   }
   ~Frame() {
     if (!pushed) return;
