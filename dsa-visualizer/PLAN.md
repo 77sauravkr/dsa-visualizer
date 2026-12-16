@@ -61,5 +61,5 @@ Next, in this order:
 3. DONE (helper/native/pytrace.py, tests/python.test.js) Python: server-side `sys.settrace` tracer producing the same step format; add `python3` to the Dockerfile.
 4. DONE (js/app.js compare, no engine change) Brute force vs optimal side by side: both runs on one scrubber, matching steps highlighted.
 5. DONE (tests/sortcost.test.js) Count `sort()` / `std::sort` as n log n steps instead of one.
-6. Share link (code + input in the URL hash) and "(cached)" badge on repeat runs.
+6. DONE (js/app.js share) Share link (code + input in the URL hash). The "(cached)" badge was dropped.
 7. UI redesign: wait for the user to pick one of the three layouts (workbench, focus, guided steps).

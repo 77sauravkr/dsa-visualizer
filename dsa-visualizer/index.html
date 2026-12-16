@@ -21,6 +21,7 @@
       <select id="exampleSel"></select>
     </label>
     <span class="chip" id="helperChip" title="Runner that compiles and runs C++, Java and Python">helper: …</span>
+    <button id="shareBtn" title="Copy a link to this solution and input">🔗 Share</button>
     <button id="themeBtn" class="icon-btn" title="Switch light / dark theme" aria-label="Switch theme">◐</button>
     <button id="settingsBtn" title="Saved solutions, helper, storage">Saved &amp; settings</button>
   </div>
@@ -133,6 +134,7 @@
   </section>
 </main>
 
+<div class="toast hidden" id="toast" role="status"></div>
 <div class="backdrop hidden" id="backdrop"></div>
 <aside class="drawer hidden" id="drawer" aria-label="Saved solutions and settings">
   <div class="drawer-h"><h2>Saved &amp; settings</h2><button id="drawerClose" class="icon-btn" aria-label="Close">✕</button></div>

@@ -354,3 +354,9 @@ body.comparing .problem-panel { grid-row: 1; }
 .cmp .explain { min-height: 44px; }
 @media (max-width: 1000px) { .cmp-grid { grid-template-columns: 1fr; } .cmp-row { grid-template-columns: 110px 1fr 1fr; } .cmp-row .cr { display: none; } body.comparing .layout { grid-template-columns: 1fr; } body.comparing .stage-panel { grid-column: 1; } }
 @media (max-width: 1250px) { body.comparing .layout { grid-template-columns: 1fr; } body.comparing .problem-panel, body.comparing .stage-panel { grid-column: 1; grid-row: auto; } }
+
+/* ---------- toast ---------- */
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); z-index: 40; max-width: min(560px, 92vw); padding: 10px 16px; border-radius: 10px;
+  background: var(--text); color: var(--surface); font-size: 13.5px; box-shadow: var(--shadow); }
+@media (max-width: 1000px) { #shareBtn { display: inline-flex; } }
+.toast-link { display: block; width: 100%; margin-top: 8px; font: 12px var(--mono); color: var(--text); background: var(--surface); }

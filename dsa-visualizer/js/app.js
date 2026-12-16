@@ -701,6 +701,64 @@
     await refreshEntry();
   }
 
+  // ---------------- share link: the whole workspace in the URL hash (no server) ----------------
+  const bytesToB64u = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const b64uToBytes = t => { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; };
+  async function pipeBytes(bytes, stream) { const r = new Response(new Blob([bytes]).stream().pipeThrough(stream)); return new Uint8Array(await r.arrayBuffer()); }
+  function workspace() {
+    return { v: 1, lang: st.lang, entry: st.exampleEntry, args: $('args').value, expected: $('expected').value, gen: $('gen').value, sizes: $('sizes').value,
+      sols: st.sols.filter(Boolean).map(s => ({ label: s.label, codes: s.codes, entry: s.entry })) };
+  }
+  async function packWorkspace() {
+    const raw = new TextEncoder().encode(JSON.stringify(workspace()));
+    if (typeof CompressionStream === 'function') return 's' + bytesToB64u(await pipeBytes(raw, new CompressionStream('deflate-raw')));
+    return 'p' + bytesToB64u(raw);
+  }
+  async function unpackWorkspace(tag) {
+    const kind = tag[0], bytes = b64uToBytes(tag.slice(1));
+    const raw = kind === 's' ? await pipeBytes(bytes, new DecompressionStream('deflate-raw')) : bytes;
+    if (raw.length > 2e6) throw new Error('too large');
+    const w = JSON.parse(new TextDecoder().decode(raw));
+    // only plain strings are accepted: nothing from a link is ever executed or inserted as HTML
+    const str = (x, d = '') => (typeof x === 'string' ? x.slice(0, 200000) : d);
+    if (!w || !Array.isArray(w.sols) || !w.sols.length || w.sols.length > 2) throw new Error('not a share link');
+    const sols = w.sols.map(s => ({ label: str(s && s.label, 'Solution').slice(0, 60), codes: { cpp: str(s.codes && s.codes.cpp), java: str(s.codes && s.codes.java), py: str(s.codes && s.codes.py) },
+      entry: Object.fromEntries(['cpp', 'java', 'py'].map(l => [l, str(s.entry && s.entry[l])]).filter(([, v]) => v)) }));
+    return { lang: LANG_NAME[w.lang] ? w.lang : 'cpp', entry: str(w.entry) || null, args: str(w.args), expected: str(w.expected), gen: str(w.gen), sizes: str(w.sizes), sols };
+  }
+  let toastTimer;
+  function toast(msg, linkToCopy) {
+    const t = $('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toastTimer);
+    if (linkToCopy) {                                    // no clipboard access: offer the link in a box, already selected
+      const i = document.createElement('input'); i.readOnly = true; i.value = linkToCopy; i.className = 'toast-link'; t.append(i); i.focus(); i.select();
+    }
+    toastTimer = setTimeout(() => t.classList.add('hidden'), linkToCopy ? 20000 : 4200);
+  }
+  async function share() {
+    try {
+      const tag = await packWorkspace();
+      const base = /^(127\.0\.0\.1|localhost)$/.test(location.hostname) && window.DSA_SHARE_BASE ? window.DSA_SHARE_BASE : location.origin + location.pathname;
+      const url = base + '#' + tag;
+      window.__lastShare = url;
+      let copied = false;
+      try { await Promise.race([navigator.clipboard.writeText(url), new Promise((_, no) => setTimeout(() => no(new Error('clipboard timeout')), 1500))]); copied = true; } catch (e) { /* no clipboard permission */ }
+      toast((copied ? 'Link copied' : 'Copy this link') + ' — it holds your code and input (' + url.length.toLocaleString() + ' characters)' + (url.length > 8000 ? '. It is long: some apps may cut it off.' : '.'), copied ? null : url);
+    } catch (e) { toast('Could not make a link: ' + e.message); }
+  }
+  $('shareBtn').onclick = share;
+  if (window.DSA_BRIDGE) $('shareBtn').classList.add('hidden');       // a link to an extension page would open nowhere
+
+  async function loadFromHash() {
+    const m = location.hash.match(/^#([sp][A-Za-z0-9_-]+)$/);
+    if (!m) return false;
+    try {
+      await loadSaved(await unpackWorkspace(m[1]));
+      history.replaceState(null, '', location.pathname + location.search);        // edits after this point are yours, not the link's
+      toast('Loaded the solution from a share link. Press Visualize to run it.');
+      return true;
+    } catch (e) { toast('That share link could not be read.'); return false; }
+  }
+
   // ---------------- boot ----------------
   (async function boot() {
     DSAViz.init({ collections: $('collections'), scalars: $('scalars'), stack: $('stack'), explain: $('explain') });
@@ -708,6 +766,8 @@
     renderLangs();
     await checkHelper();
     await loadExample(0);
+    await loadFromHash();
+    window.addEventListener('hashchange', loadFromHash);        // pasting another share link into this tab
     window.__dsa = st;      // handy for debugging in the console
   })();
 })();
