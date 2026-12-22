@@ -7,9 +7,9 @@ time and space complexity, and compares brute force against the optimal solution
 
 ## Quest mode
 
-20 levels in five worlds (arrays, strings, binary search, stacks, dynamic programming), each with up to three stars:
+32 levels in eight worlds (arrays, strings, binary search, stacks, dynamic programming, linked lists, trees, graphs), each with up to three stars:
 pass every test, stay inside a step budget on a large input, and solve it without the hint. XP, ranks, a daily streak,
-badges and boss levels. Progress is saved in your browser only.
+badges and boss levels. Progress is saved in your browser, unless you turn on cloud sync (below).
 
 Also: **Run tests** (every case at once), click a code line to jump to it, click its number for a breakpoint,
 **Guess mode** (predict the next value), **⤓ Video** (save a dry run), install it as an app (Python in the browser works offline),
@@ -63,9 +63,33 @@ The extension asks for two permissions only: `storage` and access to `http://127
 | Helper code + C++/Java parsers (WASM) | ~5 MB |
 | Helper build cache (`~/.dsa-helper/cache`) | ~100 KB per compiled solution + a ~40 MB precompiled C++ header; auto-pruned to 300 MB / 14 days |
 
+## Revision, contest, activity
+A solved level returns for revision after 3 days, again 4 days later and once more after 14 (Quest tab, empty editor, +20 XP). A contest is 3 random problems in 30 minutes with no hints; time and wrong submits cost points. The activity squares show the last 12 weeks. **Ctrl/Cmd+Enter** runs the tests, add Shift to submit. Each level also has three hints, a one-try time-complexity guess (+10 XP), and the Quest tab shows the topic you stumble on most. **Challenge a friend** after a contest sends a link with the same 3 problems and your score.
+
+## Cloud sync (optional)
+**Settings → Turn on sync** makes a random sync key; join other devices with the key or the copied link. Progress, solutions and saved workspaces are encrypted in the browser (AES-GCM) before upload; the server stores only ciphertext under a hash of the key. There is no password reset: lose the key and every device, and the cloud copy cannot be opened.
+
+Server setup, once: in the Vercel project open **Storage → Create Database → Neon (Postgres)**, connect it to this project, and redeploy. That sets `DATABASE_URL`; the table is created on first use. Try it locally without a database: `node tools/dev-server.js`.
+
+## Daily reminder (optional)
+A push notification at about 7 pm India time (`vercel.json` cron) on days you have not solved a level. Needs the database above, plus three environment variables in Vercel: run `node tools/make-vapid.js` and add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`, then redeploy. **Settings → Turn on reminder** appears once they are set. On iPhone, install the app to the home screen first.
+
+## On a phone
+Open the site and install it: Android (Chrome) **Settings → Install app**; iPhone (Safari) **Share → Add to Home Screen**. It opens full screen with four tabs (Quest, Code, Tests, Run) and a row of code symbols above the keyboard. Phones use the online server, or Python in the browser (which also works offline after the first load).
+
+## Your data stays on your device
+- Every **Run tests** / **Submit** keeps the question and your code in IndexedDB (**Settings → Solved questions**). Nothing is uploaded. In the extension it goes to `chrome.storage.local`.
+- A finished run is cached: the same code on the same input shows again without compiling (7 days, last 60 runs; **Clear run cache** forgets them, solutions stay).
+- **Download backup** writes one JSON file (progress, solutions, saved workspaces; never the helper token). **Restore** only adds, so it is safe to repeat.
+- Moving to a database later: the backup converts to SQL for SQLite or PostgreSQL, and re-running the import updates rows instead of duplicating them.
+  ```bash
+  node tools/backup-to-sql.js dsa-quest-backup-2026-12-22.json | sqlite3 dsa.db
+  ```
+- A browser can delete site data (clearing history, or a full disk), so download a backup now and then.
+
 ## Tests
 ```bash
-node --test tests/levels.test.js tests/runner.test.js tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js   # unit + 6 examples x 3 languages
+node --test tests/levels.test.js tests/runner.test.js tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js tests/library.test.js tests/sync.test.js tests/remind.test.js   # unit + 6 examples x 3 languages
 node tests/sheet/run.js                                                           # the Striver-sheet corpus
 node tests/sheet/run.js batch7 --no-probe                                          # one batch, no complexity probes
 ```

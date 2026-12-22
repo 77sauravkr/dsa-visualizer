@@ -13,8 +13,18 @@
     streak7: ['Unstoppable', '7 day streak'],
     oracle: ['Oracle', 'Guess 10 next steps in a row']
   };
-  const fresh = () => ({ xp: 0, done: {}, hinted: {}, streak: 0, lastDay: '', badges: [], combo: 0, mute: false, code: {} });
+  const fresh = () => ({ xp: 0, done: {}, hinted: {}, streak: 0, lastDay: '', badges: [], combo: 0, mute: false, code: {}, codeAt: {}, days: {}, review: {}, contests: [], contest: null, more: {}, misses: {}, guessed: {} });
   const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return day(new Date(y, m - 1, d + n)); };
+  // revision: a solved level comes back after 3 days, again 4 days later, and a last time two weeks after that
+  const GAPS = [3, 4, 14], REVISE_XP = 20;
+  // levels solved before revision existed are put on the schedule from today
+  function schedule(s, today = day()) {
+    for (const id of Object.keys(s.done)) if (!s.review[id]) s.review[id] = { stage: 0, due: addDays(today, GAPS[0]) };
+  }
+  const due = (s, today = day()) => Object.keys(s.review).filter(id => s.done[id] && s.review[id].due && s.review[id].due <= today)
+    .sort((a, b) => s.review[a].due.localeCompare(s.review[b].due));
+  const active = (s, today) => { s.days[today] = (s.days[today] || 0) + 1; };
   const dayBefore = s => { const [y, m, d] = s.split('-').map(Number); return day(new Date(y, m - 1, d - 1)); };
 
   // level n starts at 50·n·(n-1) XP: 0, 100, 300, 600, 1000…
@@ -47,16 +57,88 @@
   }
 
   // call only when every test passed. Only newly earned stars pay XP, so replaying cannot farm.
-  function solve(s, worlds, level, fast, today = day()) {
+  // revision: solved again from an empty editor, on or after its due day
+  function solve(s, worlds, level, fast, today = day(), revision = false) {
     const old = s.done[level.id] || { solved: false, fast: false, pure: false };
     const now = { solved: true, fast: old.fast || fast, pure: old.pure || !s.hinted[level.id] };
     const newStars = ['solved', 'fast', 'pure'].filter(k => now[k] && !old[k]).length;
     let xp = newStars * BASE[level.diff] / 3, daily = 0;
     if (s.lastDay !== today) { s.streak = s.lastDay === dayBefore(today) ? s.streak + 1 : 1; s.lastDay = today; daily = 30; }
     s.done[level.id] = now;
-    s.xp += xp + daily;
-    return { xp, daily, stars: now, badges: addBadges(s, worlds) };
+    let revised = 0;
+    const r = s.review[level.id];
+    if (!r) s.review[level.id] = { stage: 0, due: addDays(today, GAPS[0]) };
+    else if (revision && r.due && r.due <= today) {
+      r.stage++; r.due = GAPS[r.stage] ? addDays(today, GAPS[r.stage]) : ''; revised = REVISE_XP;
+    }
+    active(s, today);
+    s.xp += xp + daily + revised;
+    return { xp, daily, revised, stars: now, badges: addBadges(s, worlds) };
   }
+
+  // ---------- contest: three problems, thirty minutes, from an empty editor ----------
+  const CONTEST_MS = 30 * 60000, POINTS = { Easy: 100, Medium: 200, Hard: 300 };
+  // `challenge` = a friend's three problems and the score to beat
+  function startContest(s, all, now = Date.now(), random = Math.random, challenge = null) {
+    const ids = challenge ? challenge.ids.slice() : [];
+    for (const diffs of challenge ? [] : [['Easy'], ['Easy', 'Medium'], ['Medium', 'Hard']]) {
+      const pool = all.filter(l => diffs.includes(l.diff) && !ids.includes(l.id));
+      ids.push(pool[Math.floor(random() * pool.length)].id);
+    }
+    s.contest = { start: now, ids, solved: {}, wrong: {}, code: {}, rival: challenge ? challenge.score : null };
+    return s.contest;
+  }
+  // a minute costs 2 points and a wrong submit 10, but a solved problem never drops below 40% of its value
+  function points(c, level) {
+    const at = c.solved[level.id];
+    if (at == null) return 0;
+    const full = POINTS[level.diff];
+    return Math.max(Math.round(full * .4), full - 2 * Math.floor((at - c.start) / 60000) - 10 * (c.wrong[level.id] || 0));
+  }
+  function finishContest(s, all, now = Date.now()) {
+    const c = s.contest; if (!c) return null;
+    const score = c.ids.reduce((a, id) => a + points(c, all.find(l => l.id === id) || { id, diff: 'Easy' }), 0);
+    const solved = Object.keys(c.solved).length;
+    const last = Math.max(c.start, ...Object.values(c.solved));
+    const result = { at: c.start, score, solved, total: c.ids.length, seconds: Math.round(((solved === c.ids.length ? last : Math.min(now, c.start + CONTEST_MS)) - c.start) / 1000), xp: Math.round(score / 5), ids: c.ids, rival: c.rival == null ? null : c.rival };
+    s.contests = [result, ...s.contests].slice(0, 20);
+    s.xp += result.xp;
+    if (solved) active(s, day(new Date(now)));
+    s.contest = null;
+    return result;
+  }
+  // the link holds only problem ids and a score: #vs=sum.max.lis.250
+  const challengeHash = r => `#vs=${r.ids.join('.')}.${r.score}`;
+  function challenge(hash, all) {
+    const m = String(hash).match(/^#vs=([a-z]+)\.([a-z]+)\.([a-z]+)\.(\d{1,3})$/);
+    if (!m) return null;
+    const ids = m.slice(1, 4);
+    return new Set(ids).size === 3 && ids.every(id => all.some(l => l.id === id)) && +m[4] <= 600 ? { ids, score: +m[4] } : null;
+  }
+
+  // one guess per level at the intended solution's time, worth a little XP
+  const GUESS_XP = 10;
+  function guessTime(s, level, answer) {
+    if (level.id in s.guessed) return 0;
+    const right = answer === level.time;
+    s.guessed[level.id] = right;
+    if (right) s.xp += GUESS_XP;
+    return right ? GUESS_XP : 0;
+  }
+
+  // where you stumble: wrong submits and opened hints per world, and one level worth doing next
+  function report(s, worlds) {
+    const rows = worlds.map(w => ({ name: w.name, total: w.levels.length, solved: w.levels.filter(l => s.done[l.id]).length,
+      misses: w.levels.reduce((a, l) => a + (s.misses[l.id] || 0), 0),
+      hints: w.levels.reduce((a, l) => a + (s.hinted[l.id] ? Math.max(1, s.more[l.id] || 1) : 0), 0) }));
+    const trouble = r => r.misses + r.hints;
+    const weak = rows.reduce((best, r, i) => trouble(r) > (best < 0 ? 0 : trouble(rows[best])) ? i : best, -1);
+    if (weak < 0) return { rows, weak: null, next: null };
+    const open = worlds[weak].levels.filter(l => unlocked(s, worlds, l));
+    const next = open.find(l => !s.done[l.id]) || open.slice().sort((a, b) => (s.misses[b.id] || 0) - (s.misses[a.id] || 0))[0] || null;
+    return { rows, weak: rows[weak], next };
+  }
+
   const stars = d => d ? +!!d.solved + +!!d.fast + +!!d.pure : 0;
 
   function guess(s, worlds, right) {
@@ -66,7 +148,7 @@
     return { xp, combo: s.combo, badges: addBadges(s, worlds) };
   }
 
-  const api = { fresh, day, rank, streakNow, unlocked, solve, stars, guess, BADGES };
+  const api = { challengeHash, challenge, guessTime, report, GUESS_XP, fresh, day, addDays, rank, streakNow, unlocked, solve, stars, guess, schedule, due, startContest, points, finishContest, CONTEST_MS, BASE, BADGES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DSAGame = api;
 })(this);

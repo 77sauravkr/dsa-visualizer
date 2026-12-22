@@ -31,6 +31,8 @@
 
   root.DSAStore = {
     backend: backend.name,
+    get: k => backend.get(k),
+    set: (k, v) => backend.set(k, v),
     async list() { return (await backend.get(KEY)) || []; },
     async save(entry) {
       const all = await this.list();
@@ -41,7 +43,11 @@
       await backend.set(KEY, all);
       return entry;
     },
-    async remove(id) { await backend.set(KEY, (await this.list()).filter(e => e.id !== id)); },
+    async remove(id) {
+      await backend.set(KEY, (await this.list()).filter(e => e.id !== id));
+      // remembered, so that syncing does not bring it back from another device
+      await this.setSettings({ deleted: Object.assign({}, (await this.settings()).deleted, { [id]: Date.now() }) });
+    },
     async settings() { return (await backend.get(SET)) || {}; },
     async setSettings(s) { await backend.set(SET, Object.assign(await this.settings(), s)); },
     async usage() { return { bytes: await backend.bytes(), quota: backend.quota }; }

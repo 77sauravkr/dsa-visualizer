@@ -4,9 +4,13 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const { WORLDS, ALL, starter } = window.DSALevels, G = window.DSAGame, App = window.DSAApp;
-  let state = G.fresh(), level = null, busy = false, saveTimer;
+  let state = G.fresh(), level = null, mode = '', busy = false, saveTimer;       // mode: '' normal, 'revise', 'contest'
 
-  const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => DSAStore.setSettings({ game: state }).catch(() => {}), 250); };
+  const save = () => DSAStore.setSettings({ game: state }).catch(() => {});
+  const persist = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => { saveTimer = null; save().then(() => { if (window.DSASync) window.DSASync.soon(); if (window.DSARemind) window.DSARemind.soon(); }); }, 250); };
+  const byId = id => ALL.find(l => l.id === id);
+  const inContest = () => state.contest && Date.now() < state.contest.start + G.CONTEST_MS;
+  const clock = ms => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
   const starText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 
   // ---------- tabs (side / testcase / stage) ----------
@@ -51,6 +55,7 @@
     $('daily').className = 'daily' + (done ? ' done' : '');
     $('daily').innerHTML = done ? `<b>Daily quest complete ✓</b><br>Streak: ${streak} day${streak === 1 ? '' : 's'}. Come back tomorrow to keep it.`
       : `<b>Daily quest: solve 1 level</b> (+30 XP)<br>${next ? `Next up: <button class="linklike" data-level="${next.id}">${esc(next.title)}</button>` : 'Replay any level for missing stars.'}`;
+    renderExtras(today);
     $('map').innerHTML = WORLDS.map((w, wi) => {
       const got = w.levels.reduce((a, l) => a + G.stars(state.done[l.id]), 0);
       return `<div class="world"><div class="world-h">${wi + 1}. ${esc(w.name)}<span>${got} / ${w.levels.length * 3} ★</span></div>` + w.levels.map(l => {
@@ -64,39 +69,146 @@
     if (level) renderLevel();
   }
 
+  // revision reminders, the contest card and the activity map
+  function renderExtras(today) {
+    const dueIds = G.due(state, today).filter(byId);
+    $('revise').classList.toggle('hidden', !dueIds.length);
+    $('revise').innerHTML = `<b>Revision due (${dueIds.length})</b><p class="hint">Solve it again from an empty editor, +20 XP.</p>` +
+      dueIds.slice(0, 5).map(id => `<button data-revise="${id}">${esc(byId(id).title)}</button>`).join('');
+    // tell the home-screen icon too, where the phone supports it
+    try { if (navigator.setAppBadge) (dueIds.length ? navigator.setAppBadge(dueIds.length) : navigator.clearAppBadge()).catch(() => {}); } catch (e) { /* not allowed here */ }
+
+    const c = state.contest;
+    if (c) {
+      $('contest').innerHTML = `<b>Contest running</b> <span class="contest-clock" id="contestLeft"></span>` + c.ids.map(id => {
+        const l = byId(id), ok = c.solved[id] != null;
+        return `<button class="lvl${ok ? ' solved' : ''}${level === l && mode === 'contest' ? ' cur' : ''}" data-contest="${id}"><span class="dot">${ok ? '✓' : '•'}</span><span class="nm">${esc(l.title)}</span><span class="d-${l.diff}">${l.diff}</span></button>`;
+      }).join('') + '<button id="contestEnd">Finish now</button>';
+      $('contestEnd').onclick = () => { if (window.confirm('Finish the contest now?')) endContest(); };
+    } else {
+      const best = state.contests.reduce((m, r) => Math.max(m, r.score), 0), last = state.contests[0];
+      $('contest').innerHTML = `<b>Contest</b><p class="hint">3 problems, 30 minutes, empty editor, no hints.${last ? ` Best ${best}, last ${last.score} (${last.solved}/${last.total}).` : ''}</p><button id="contestStart">Start contest</button>` +
+        (last && last.ids && last.ids.length === 3 ? '<button id="contestShare">Challenge a friend</button>' : '');
+      if ($('contestShare')) $('contestShare').onclick = () => share(last);
+      $('contestStart').onclick = () => beginContest(null);
+    }
+
+    const rep = G.report(state, WORLDS);
+    $('report').innerHTML = !rep.weak ? '<p class="hint">Solve a few levels. Wrong submits and hints will show which topic needs practice.</p>'
+      : `<p>Practise <b>${esc(rep.weak.name)}</b>: ${rep.weak.misses} wrong submit${rep.weak.misses === 1 ? '' : 's'}, ${rep.weak.hints} hint${rep.weak.hints === 1 ? '' : 's'}.` +
+        (rep.next ? ` <button class="linklike" data-level="${rep.next.id}">${esc(rep.next.title)}</button>` : '') + '</p>' +
+        rep.rows.filter(r => r.solved || r.misses || r.hints).map(r => `<div class="rep"><span>${esc(r.name)}</span><span class="bar"><i style="width:${r.solved / r.total * 100}%"></i></span><small>${r.solved}/${r.total} · ${r.misses} ✗ · ${r.hints} hint</small></div>`).join('');
+
+    // the last 12 weeks, one square a day, oldest first, ending on today
+    const start = G.addDays(today, -(7 * 11 + new Date().getDay()));
+    let cells = '';
+    for (let d = start; d <= today; d = G.addDays(d, 1)) { const n = state.days[d] || 0; cells += `<i class="h${Math.min(3, n)}" title="${d}: ${n} solved"></i>`; }
+    $('activity').innerHTML = cells;
+  }
+
+  function beginContest(challenge) {
+    G.startContest(state, ALL, Date.now(), Math.random, challenge); persist(); render(); tick();
+    openLevel(state.contest.ids[0], 'contest');
+  }
+  function share(r) {
+    const url = location.origin + location.pathname + G.challengeHash(r), text = `I scored ${r.score} in DSA Quest. Same 3 problems, 30 minutes: can you beat it?`;
+    const copy = () => navigator.clipboard.writeText(url).then(() => App.toast('Challenge link copied')).catch(() => window.prompt('Copy this link', url));
+    if (navigator.share) navigator.share({ text, url }).catch(e => { if (e.name !== 'AbortError') copy(); });
+    else copy();
+  }
+  // a friend's link: ask, then run the same three problems
+  function fromChallenge() {
+    const c = G.challenge(location.hash, ALL);
+    if (!c) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    if (state.contest) return App.toast('Finish the contest you are in first, then open the link again.');
+    if (window.confirm(`A friend scored ${c.score}. Start the same 3 problems now? You have 30 minutes.`)) beginContest(c);
+  }
+
+  function endContest() {
+    const r = G.finishContest(state, ALL);
+    if (!r) return;
+    clearInterval(tickTimer); tickTimer = null; $('contestChip').classList.add('hidden');
+    mode = ''; leaveLevel(); persist(); render(); showTab('t-quest');
+    if (window.DSAMobile) window.DSAMobile.show('side');
+    if (r.solved) { confetti(); beep(SOUND.win); }
+    const d = document.createElement('div');
+    d.className = 'win';
+    d.innerHTML = `<div class="win-card" role="dialog" aria-label="Contest over"><h2>${r.rival == null ? 'Contest over' : r.score > r.rival ? 'You win!' : r.score === r.rival ? 'A draw' : 'Your friend wins'}</h2>${r.rival == null ? '' : `<p>Friend: ${r.rival}</p>`}<div class="win-stars">${r.score}</div><p>${r.solved}/${r.total} solved in ${clock(r.seconds * 1000)} · +${r.xp} XP</p><div class="row"><button data-w="share">Challenge a friend</button><button class="primary" data-w="stay">OK</button></div></div>`;
+    d.onclick = e => { if (e.target.dataset.w === 'share') share(r); if (e.target.dataset.w || e.target === d) d.remove(); };
+    document.body.append(d);
+  }
+  let tickTimer;
+  function tick() {
+    const run = () => {
+      if (!state.contest) return;
+      const left = state.contest.start + G.CONTEST_MS - Date.now();
+      if (left <= 0) { if (!busy) endContest(); return; }        // a submit that is still running is counted first
+      $('contestChip').classList.remove('hidden'); $('contestChip').textContent = '⏱ ' + clock(left);
+      const e = $('contestLeft'); if (e) e.textContent = clock(left) + ' left';
+    };
+    clearInterval(tickTimer); tickTimer = setInterval(run, 1000); run();
+  }
+
   function renderLevel() {
     const l = level, d = state.done[l.id], fmt = v => JSON.stringify(v);
     const mark = (ok, text) => `<li>${ok ? '<span class="stars">★</span>' : '☆'} ${text}</li>`;
     $('levelInfo').innerHTML = `<h3>${esc(l.title)}</h3><p><span class="d-${l.diff}">${l.diff}</span> · ${esc(WORLDS[l.world].name)}</p><p>${l.story}</p>` +
       l.tests.slice(0, 2).map(([a, want]) => `<pre>${l.params.map(([n], i) => `${n} = ${esc(fmt(a[i]))}`).join(', ')}\nreturns ${esc(fmt(want))}</pre>`).join('') +
+      (mode === 'contest' ? '<p class="hintbox">Contest problem: no hints. Submit when ready.</p>' : mode === 'revise' ? '<p class="hintbox">Revision: solve it again from memory.</p>' : '') +
       `<ul>${mark(d, 'Pass every test')}${mark(d && d.fast, `Beat the step budget: ${l.budget.toLocaleString()} steps on the large input`)}${mark(d && d.pure, 'Solve it without the hint')}</ul>` +
-      (state.hinted[l.id] ? `<p class="hintbox">${esc(l.hint)}</p>` : `<button id="hintBtn">Show hint${d && d.pure ? '' : ' (costs a star)'}</button>`);
-    const h = $('hintBtn'); if (h) h.onclick = () => { state.hinted[l.id] = true; persist(); renderLevel(); };
+      (mode === 'contest' ? '' : hints(l, d) + quiz(l));
+    const h = $('hintBtn'); if (h) h.onclick = () => {
+      if (state.hinted[l.id]) state.more[l.id] = Math.max(1, state.more[l.id] || 1) + 1; else state.hinted[l.id] = true;
+      persist(); render();
+    };
+    $('levelInfo').querySelectorAll('[data-time]').forEach(b => {
+      b.onclick = () => { const xp = G.guessTime(state, l, b.dataset.time); persist(); render(); beep(xp ? SOUND.good : SOUND.bad); };
+    });
   }
 
-  async function openLevel(id) {
-    const l = ALL.find(x => x.id === id);
-    if (!l || !G.unlocked(state, WORLDS, l)) return;
-    const saved = state.code[id] || {}, codes = {};
+  // three steps: the idea, the approach, an outline. Only the first one costs a star.
+  function hints(l, d) {
+    const shown = state.hinted[l.id] ? Math.max(1, state.more[l.id] || 1) : 0;
+    return [l.hint, l.approach, l.outline].slice(0, shown).map((t, i) => i === 2 ? `<pre class="hintbox">${esc(t)}</pre>` : `<p class="hintbox">${esc(t)}</p>`).join('') +
+      (shown === 3 ? '' : `<button id="hintBtn">${['Show hint' + (d && d.pure ? '' : ' (costs a star)'), 'Show the approach', 'Show an outline'][shown]}</button>`);
+  }
+  function quiz(l) {
+    if (l.id in state.guessed) return `<p class="hint">${state.guessed[l.id] ? `✓ You guessed it: ${esc(l.time)}.` : `The intended solution is ${esc(l.time)}.`}</p>`;
+    return `<div class="quiz"><b>Guess first:</b> what time should a good solution take? (+${G.GUESS_XP} XP, one try)<div>${l.times.map(t => `<button data-time="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+  }
+
+  async function openLevel(id, as = '') {
+    const l = byId(id);
+    if (as === 'contest' && !(inContest() && state.contest.ids.includes(id))) return;
+    if (!l || (as !== 'contest' && !G.unlocked(state, WORLDS, l))) return;
+    // revision and contest start from an empty editor and leave your level draft alone
+    const saved = (as === 'contest' ? state.contest.code[id] : as === 'revise' ? null : state.code[id]) || {}, codes = {};
     for (const lang of ['cpp', 'java', 'py']) codes[lang] = saved[lang] || starter(l, lang);
     await App.loadWorkspace({ lang: App.st.lang, entry: l.fn, args: l.tests[0][0].map(v => JSON.stringify(v)).join('\n'), expected: JSON.stringify(l.tests[0][1]), gen: '', sizes: '',
       sols: [{ label: l.title, codes, entry: {} }] });
     App.st.fromLink = false;
-    level = l;
+    level = l; mode = as;
     $('freeInfo').classList.add('hidden'); $('submitBtn').classList.remove('hidden'); $('levelInfo').classList.remove('hidden');
     $('t-result').innerHTML = '<p class="hint">Press <b>Submit</b> to earn stars.</p>';
     showTab('t-problem'); showTab('t-case'); showTab('t-run');
+    if (window.DSAMobile) window.DSAMobile.show('side');
     render();
   }
   // something else replaced the workspace (example, fetched problem, share link, saved item)
   function leaveLevel() {
-    level = null;
+    level = null; mode = '';
     $('levelInfo').innerHTML = ''; $('freeInfo').classList.remove('hidden'); $('submitBtn').classList.add('hidden');
     render();
   }
   function onEdit() {
-    if (!level) return;
-    (state.code[level.id] = state.code[level.id] || {})[App.st.lang] = $('editor').value;
+    if (!level || mode === 'revise') return;
+    const text = $('editor').value, lang = App.st.lang;
+    if (mode === 'contest') { if (state.contest) (state.contest.code[level.id] = state.contest.code[level.id] || {})[lang] = text; }
+    else {
+      (state.code[level.id] = state.code[level.id] || {})[lang] = text;
+      (state.codeAt[level.id] = state.codeAt[level.id] || {})[lang] = Date.now();
+    }
     persist();
   }
 
@@ -111,9 +223,10 @@
 
   async function runTests(submit) {
     if (busy) return;
-    const btn = submit ? $('submitBtn') : $('testBtn'), label = btn.textContent, lang = App.st.lang, lv = level;
+    const btn = submit ? $('submitBtn') : $('testBtn'), label = btn.textContent, lang = App.st.lang, lv = level, as = mode, began = Date.now();
     if (!App.allowRun() || !await App.ensureRunner()) return;
     busy = true; btn.disabled = true; showTab('t-result');
+    if (window.DSAMobile) window.DSAMobile.show('tests');
     const out = $('t-result'), rows = [];
     try {
       const sol = App.st.sols[App.st.active];
@@ -139,8 +252,17 @@
         fast = !big.error && steps <= lv.budget;
       }
       showResults(rows, passed, submit && lv && all ? { steps, fast, budget: lv.budget } : null);
+      if (submit && lv && !all) { state.misses[lv.id] = (state.misses[lv.id] || 0) + 1; persist(); render(); }
+      // keep it. A failure to save must not hide the result, only say so.
+      const q = lv ? { id: 'level:' + lv.id, title: lv.title, difficulty: lv.diff, statement: lv.story } : App.st.question || { id: 'custom:' + entry, title: entry };
+      const known = rows.every(r => r.known);
+      DSALibrary.record(q, { lang, code, input: lv ? list[0].shown : $('args').value, expected: lv ? JSON.stringify(list[0].expected) : $('expected').value,
+        accepted: all && known && (submit || !lv || passed === lv.tests.length), passed, total: rows.length, steps })
+        .then(() => { if (window.DSASync) window.DSASync.soon(); })
+        .catch(() => App.toast('Could not save this solution: browser storage may be full.'));
       if (!submit) beep(all ? SOUND.good : SOUND.bad);
-      else if (all) win(lv, fast, steps);
+      else if (lv && as === 'contest') contestResult(lv, all, began);
+      else if (all) win(lv, fast, steps, as);
       else beep(SOUND.bad);
     } catch (e) {
       out.innerHTML = `<p class="verdict-h bad">Could not run</p><pre>${esc(e.message)}</pre>`;
@@ -163,13 +285,23 @@
     });
   }
 
-  function win(l, fast, steps) {
-    const res = G.solve(state, WORLDS, l, fast);
+  // counted if it was submitted before time ran out
+  function contestResult(l, passed, submittedAt) {
+    const c = state.contest;
+    if (!c || !c.ids.includes(l.id) || submittedAt > c.start + G.CONTEST_MS || c.solved[l.id] != null) return;
+    if (passed) { c.solved[l.id] = submittedAt; App.toast(`Solved: +${G.points(c, l)} points`); beep(SOUND.good); }
+    else { c.wrong[l.id] = (c.wrong[l.id] || 0) + 1; beep(SOUND.bad); }
+    persist(); render();
+    if (c.ids.every(id => c.solved[id] != null)) endContest();
+  }
+
+  function win(l, fast, steps, as) {
+    const res = G.solve(state, WORLDS, l, fast, G.day(), as === 'revise');
     persist(); render(); confetti(); beep(SOUND.win);
     const next = ALL[ALL.indexOf(l) + 1], d = document.createElement('div');
     d.className = 'win';
     d.innerHTML = `<div class="win-card" role="dialog" aria-label="Level complete"><h2>${l.boss ? 'Boss defeated!' : 'Level complete!'}</h2><div class="win-stars">${starText(G.stars(res.stars))}</div>
-      <p>+${res.xp} XP${res.daily ? ` · +${res.daily} daily bonus` : ''}</p>
+      <p>+${res.xp} XP${res.daily ? ` · +${res.daily} daily bonus` : ''}${res.revised ? ` · +${res.revised} revision` : ''}</p>
       ${res.badges.map(b => `<p>🏅 New badge: <b>${G.BADGES[b][0]}</b></p>`).join('')}
       ${res.stars.fast ? '' : `<p class="hint">Missing star: do it in ${l.budget.toLocaleString()} steps or fewer.</p>`}
       <div class="row"><button data-w="stay">Stay</button>${next && G.unlocked(state, WORLDS, next) ? '<button class="primary" data-w="next">Next level →</button>' : ''}</div></div>`;
@@ -189,12 +321,47 @@
     return res;
   }
 
-  document.addEventListener('click', e => { const b = e.target.closest('[data-level]'); if (b) openLevel(b.dataset.level); });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-level],[data-revise],[data-contest]'); if (!b) return;
+    if (b.dataset.revise) openLevel(b.dataset.revise, 'revise');
+    else if (b.dataset.contest) openLevel(b.dataset.contest, 'contest');
+    else openLevel(b.dataset.level);
+  });
+  // Ctrl/Cmd+Enter runs the tests, with Shift it submits
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault(); runTests(e.shiftKey && !!level);
+  });
   $('submitBtn').onclick = () => runTests(true);
   $('testBtn').onclick = () => runTests(false);
   $('muteBtn').onclick = () => { state.mute = !state.mute; persist(); render(); };
 
-  window.DSAQuest = { onEdit, leaveLevel, showTab, guessed, openLevel };
+  // write a pending change now (sync reads the stored copy)
+  async function flush() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await save(); } }
+  // the stored game changed underneath us (sync brought in another device's work)
+  async function reload() {
+    const s = await DSAStore.settings(); if (!s.game) return;
+    const mem = state, next = Object.assign(G.fresh(), s.game), lang = App.st.lang;
+    let typed = false;                                    // drafts typed while the sync ran stay
+    for (const [id, at] of Object.entries(mem.codeAt)) for (const l of Object.keys(at)) if (at[l] > ((next.codeAt[id] || {})[l] || 0)) {
+      (next.code[id] = next.code[id] || {})[l] = mem.code[id][l]; (next.codeAt[id] = next.codeAt[id] || {})[l] = at[l]; typed = true;
+    }
+    state = next; G.schedule(state);
+    if (level && !mode) {
+      const before = (mem.code[level.id] || {})[lang], now = (state.code[level.id] || {})[lang];
+      if (now && now !== before && $('editor').value === (before || starter(level, lang))) { $('editor').value = now; App.setCode(lang, now); }
+    }
+    if (typed) persist();
+    render(); if (state.contest) tick();
+  }
+
+  window.DSAQuest = { onEdit, leaveLevel, showTab, guessed, openLevel, flush, reload };
   render();
-  DSAStore.settings().then(s => { if (s.game) state = Object.assign(G.fresh(), s.game); render(); }).catch(() => {});
+  DSAStore.settings().then(s => {
+    if (s.game) state = Object.assign(G.fresh(), s.game);
+    G.schedule(state); render();
+    if (state.contest) tick();                            // a reload does not stop the clock
+    fromChallenge();
+  }).catch(() => {});
+  addEventListener('hashchange', fromChallenge);
 })();

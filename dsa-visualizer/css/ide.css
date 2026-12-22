@@ -135,3 +135,32 @@ body.comparing .side, body.comparing .mid { display: none; }
 .codeview .cl .heat { width: 104px; }
 .codeview .cl .heat i { background: var(--accent); max-width: 52px; flex: none; }
 .codeview .cl .heat em { position: static; margin-left: auto; padding-right: 8px; white-space: nowrap; }
+
+/* solved questions */
+.solved-q > summary { cursor: pointer; padding: 6px 0; }
+.solved-q > summary .meta { opacity: .6; font-size: 12px; }
+.solved-q .saved { margin-left: 14px; }
+#solvedList { max-height: 320px; overflow: auto; }
+#solvedFind { width: 100%; }
+.usage .bar { min-height: 0; padding: 0; }   /* the header .bar rules above must not stretch this one */
+
+/* revision, contest, activity */
+#contest, #revise { margin-bottom: 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+#revise { border-color: var(--accent); }
+#revise.hidden { display: none; }
+#contest p, #revise p { margin: 4px 0 8px; }
+#revise button { margin: 0 6px 6px 0; }
+#contestEnd { margin-top: 8px; }
+.contest-clock { font-weight: 700; color: var(--bad); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.activity { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 11px); grid-auto-columns: 11px; gap: 3px; }
+.activity i { border-radius: 2px; background: var(--surface-3); }
+.activity i.h1 { background: #0e4429; } .activity i.h2 { background: #26a641; } .activity i.h3 { background: #39d353; }
+
+.quiz { margin-top: 10px; }
+.quiz div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+pre.hintbox { white-space: pre-wrap; }
+.rep { display: grid; grid-template-columns: 1fr 70px; gap: 2px 8px; align-items: center; margin-top: 8px; font-size: 13px; }
+.rep small { grid-column: 1 / -1; opacity: .7; }
+.rep .bar { height: 6px; border-radius: 3px; background: rgba(127,127,127,.25); overflow: hidden; }
+.rep .bar i { display: block; height: 100%; background: #2cbb5d; }
+#contestShare { margin-left: 8px; }

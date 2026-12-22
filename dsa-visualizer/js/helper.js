@@ -35,17 +35,29 @@
   }
   const py = () => root.DSAPyRunner;
 
+  // Finished runs are kept on this device: the same code on the same input is shown again without compiling or running.
+  // Only clean results are kept (errors and time-outs can be passing trouble), and the compiler versions are part of the key.
+  let toolchain = '';
+  async function cached(op, o, fresh, good) {
+    const DB = root.DSADB, L = root.DSALibrary;
+    const id = DB && L ? L.hash(JSON.stringify([mode, toolchain, op, o])) : null;
+    if (id) { const hit = await DB.cacheGet(id).catch(() => null); if (hit) return Object.assign(hit, { cached: true }); }
+    const r = await fresh();
+    if (id && good(r)) DB.cachePut(id, r).catch(() => {});
+    return r;
+  }
+
   root.DSAHelper = {
     DEFAULT_URL, served: !!served, local,
     modes,
     get mode() { return mode; },
     setMode(m) { if (modes().includes(m)) mode = m; },
     configure(c) { if (c && c.url) local.url = c.url; if (c && c.token != null) local.token = c.token; },
-    health: () => mode === 'browser' ? py().health() : call(mode, '/health'),
+    async health() { const h = mode === 'browser' ? await py().health() : await call(mode, '/health'); toolchain = [h.cpp, h.java, h.py].join('|'); return h; },
     // problem pages cannot be read from a browser tab (CORS), so "browser" asks the online server
     problem: url => call(mode === 'browser' ? 'online' : mode, '/problem', { url }),
     analyze: (lang, code) => mode === 'browser' ? py().analyze(lang, code) : call(mode, '/analyze', { lang, code }),
-    run: o => mode === 'browser' ? py().run(o) : call(mode, '/run', o),
-    probe: o => mode === 'browser' ? py().probe(o) : call(mode, '/probe', o)
+    run: o => cached('run', o, () => mode === 'browser' ? py().run(o) : call(mode, '/run', o), r => !r.error && !r.compileError),
+    probe: o => cached('probe', o, () => mode === 'browser' ? py().probe(o) : call(mode, '/probe', o), r => !r.stopped && !r.compileError)
   };
 })(window);

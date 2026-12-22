@@ -1,0 +1,64 @@
+/* Phone layout: one screen at a time with a tab bar at the bottom. body[data-view] is set by js/mobile.js.
+   Everything here is inside the media query, so the desktop layout is untouched. */
+.tabbar, .keys { display: none; }
+
+@media (max-width: 760px) {
+  html, body { height: 100%; }
+  body { height: 100dvh; overflow: hidden; }
+
+  header.bar { flex-wrap: wrap; gap: 6px; padding: calc(6px + env(safe-area-inset-top)) 8px 6px; min-height: 0; }
+  .bar .brand { margin-right: 0; }
+  .bar .brand span { display: none; }
+  .bar .spacer { flex: 1; }
+  .hud { gap: 6px; }
+  .hud-bar, .hud-xp { display: none; }
+  .bar .icon-btn, .bar #settingsBtn { padding: 6px 9px; }
+  .bar .runsw, .bar .chip, .bar .linkbar { order: 2; }
+  .bar .chip { flex: 1; max-width: none; min-width: 0; }
+  .bar .linkbar { order: 3; flex: 1 1 100%; }
+  body:not([data-view=side]) .bar .linkbar { display: none; }
+
+  main.ide { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 6px 6px; gap: 6px; }
+  .side, .mid, .stage-pane { flex: 1; height: auto; min-height: 0; max-height: none; }
+  .mid { display: flex; }
+  .code-pane, .case-pane { flex: 1; }
+  body[data-view=side] .mid, body[data-view=side] .stage-pane,
+  body[data-view=code] .side, body[data-view=code] .stage-pane, body[data-view=code] .case-pane,
+  body[data-view=tests] .side, body[data-view=tests] .stage-pane, body[data-view=tests] .code-pane,
+  body[data-view=stage] .side, body[data-view=stage] .mid { display: none; }
+  body.comparing main.ide .stage-pane { display: flex; }
+
+  .code-pane .tabs-row { flex-wrap: wrap; gap: 6px; }
+  .code-pane .tabs-row .tabs { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .code-pane .tab { white-space: nowrap; }
+  .code-pane .tabs-row .langs { flex: 1; display: flex; }
+  .code-pane .tabs-row .langs button { flex: 1; min-height: 34px; }
+  .code-pane .btns { gap: 5px; }
+  .code-pane .btns .spacer { display: none; }
+  .code-pane .btns button { flex: 1 1 auto; white-space: nowrap; min-height: 42px; padding: 6px 8px; }
+  .codeview .cl .heat { width: 56px; }
+  .codeview .cl .heat i { display: none; }
+
+  /* iPhones zoom the page when a focused field has text under 16px */
+  input, select, textarea, #editor { font-size: 16px !important; }
+  #editor, .gutter { line-height: 1.5; }
+  .gutter { font-size: 16px; }
+
+  .keys { display: flex; gap: 4px; padding: 5px 6px; overflow-x: auto; flex: none; border-top: 1px solid var(--border); background: var(--surface-2); }
+  .keys button { min-width: 38px; min-height: 38px; flex: none; font-family: var(--mono); font-size: 16px; padding: 0 8px; }
+  body:has(#editorBox.hidden) .keys { display: none; }
+
+  .stage-pane .controls { flex-wrap: wrap; row-gap: 6px; }
+  .stage-pane .controls button { height: 42px; flex: 1; }
+  .stage-pane #scrub { flex: 1 1 100%; order: -1; }
+  .stage-pane .speed { flex: 1 1 100%; }
+  .stage-pane .speed input { flex: 1; }
+  .ptabs > button { min-height: 38px; }
+  .lvl { min-height: 44px; }
+
+  .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); flex: none; border-top: 1px solid var(--border); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); }
+  .tabbar button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 8px 0 7px; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .tabbar button i { font-style: normal; font-size: 18px; line-height: 1; }
+  .tabbar button.on { color: var(--accent); }
+  .toast { bottom: calc(70px + env(safe-area-inset-bottom)); }
+}

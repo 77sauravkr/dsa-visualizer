@@ -28,7 +28,7 @@
     sols: [blankSol('Solution A', { cpp: '', java: '', py: '' }), null],
     lang: 'cpp', active: 0, mode: 'edit',
     run: null, runs: [null, null], steps: [], idx: 0, playing: false, timer: null,
-    probe: [null, null], metric: 'ops', helperOk: false, helperInfo: null, exampleEntry: null, fromLink: false
+    probe: [null, null], metric: 'ops', helperOk: false, helperInfo: null, exampleEntry: null, fromLink: false, question: null
   };
   const cur = () => st.sols[st.active];
   const code = (sol = cur()) => sol.codes[st.lang] || '';
@@ -148,6 +148,7 @@
   async function loadExample(i) {
     const ex = DSA_EXAMPLES[i];
     probEx = []; if (window.DSAQuest) window.DSAQuest.leaveLevel();
+    st.question = { id: 'example:' + ex.name, title: ex.name };
     stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = ex.entry; $('probInfo').classList.add('hidden');
     st.sols[0] = blankSol(ex.a.label, { cpp: ex.a.cpp, java: ex.a.java, py: ex.a.py || '' });
     st.sols[1] = ex.b ? blankSol(ex.b.label, { cpp: ex.b.cpp, java: ex.b.java, py: ex.b.py || '' }) : null;
@@ -159,6 +160,7 @@
     leaveView(true); loadEditor(); renderTabs();
     await refreshEntry();
   }
+  exSel.addEventListener('change', () => view('code'));
 
   // ---------------- problem link ----------------
   let probEx = [];
@@ -194,8 +196,10 @@
       if (!keepCode && (p.starter.cpp || p.starter.java || p.starter.py)) {
         st.sols[0] = blankSol(p.title, { cpp: p.starter.cpp, java: p.starter.java, py: p.starter.py || '' }); st.sols[1] = null; st.active = 0;
       }
+      st.question = { id: 'url:' + p.url, title: p.title, url: p.url, difficulty: p.difficulty || '', statement: p.statement || '' };
       renderProblem(p);
       setExample(0);
+      view('side');
       if (!probEx.length) { $('args').value = ''; $('expected').value = ''; }
       $('gen').value = p.gen || ''; $('sizes').value = p.gen ? '8, 16, 32, 64, 128, 256, 512' : '';
       leaveView(true); loadEditor(); renderTabs();
@@ -265,6 +269,7 @@
     }
   }
   $('editBtn').onclick = () => leaveView(true);
+  function showError(msg) { showErr(msg); view('code'); }   // the error box lives on the Code screen
 
   // ---------------- run + playback ----------------
   // Accepts every way people write test input: one value per line, "nums = [1,2], target = 9", "Input: s = "abc"",
@@ -350,7 +355,7 @@
     try {
       if (!allowRun() || !await ensureRunner()) return;
       const r = await execSolution(sol, lang, btn);
-      if (r.error) { showErr(r.error); return; }
+      if (r.error) { showError(r.error); return; }
       showErr(null);
       st.runs[st.active] = r.run; st.run = r.run;
       load(r.run);
@@ -361,6 +366,7 @@
 
   function load(run) {
     if (window.DSAQuest) window.DSAQuest.showTab('t-run');
+    view('stage');
     const r = run.result;
     let last = null;                       // steps without their own snapshot reuse the previous one
     st.steps = r.steps.map(s => { if (s.vars) last = s.vars; else s.vars = last || {}; return s; });
@@ -380,6 +386,7 @@
     go(0);
   }
 
+  const view = v => { if (window.DSAMobile) window.DSAMobile.show(v); };   // phones show one screen at a time
   function go(i) {
     const n = st.steps.length;
     if (!n) return;
@@ -390,7 +397,7 @@
     setActiveLine(s.line);
     $('scrub').value = st.idx;
     const r = st.run.result;
-    $('stepInfo').textContent = `step ${st.idx + 1} / ${n}` + (r.truncated ? ` (first ${n} of ${r.stats.steps.toLocaleString()} shown)` : '');
+    $('stepInfo').textContent = `step ${st.idx + 1} / ${n}` + (r.truncated ? ` (first ${n} of ${r.stats.steps.toLocaleString()} shown)` : '') + (r.cached ? ' · saved result' : '');
     const b = $('banner');
     if (r.error) {
       b.className = 'banner bad';
@@ -471,6 +478,7 @@
       <div class="cmp-verdict ${same ? 'ok' : 'bad'}">${same ? '✔ Both returned the same output.' : '✖ The outputs differ (fine if several answers are valid, otherwise one solution is wrong).'} ${faster}</div></div>`;
   }
   function enterCompare(runs) {
+    view('stage');
     const root = $('cmp');
     root.innerHTML = cmpSummary(runs) + '<div class="cmp-grid">' + runs.map((r, i) => `<div class="cmp-col" style="--a:${COLORS[i]}">
       <div class="cmp-h"><i style="background:${COLORS[i]}"></i><b>${esc(st.sols[i].label)}</b><span class="cmp-n"></span></div>
@@ -728,7 +736,7 @@
 
   // ---------------- drawer: saved workspaces + storage ----------------
   const drawer = $('drawer');
-  $('settingsBtn').onclick = async () => { drawer.classList.toggle('hidden'); if (!drawer.classList.contains('hidden')) { renderHelperInfo(); await renderSaved(); } };
+  $('settingsBtn').onclick = async () => { drawer.classList.toggle('hidden'); if (!drawer.classList.contains('hidden')) { renderHelperInfo(); await renderSaved(); await renderLibrary(); } };
   $('drawerClose').onclick = () => drawer.classList.add('hidden');
   const backdrop = $('backdrop');
   new MutationObserver(() => backdrop.classList.toggle('hidden', drawer.classList.contains('hidden'))).observe(drawer, { attributes: true, attributeFilter: ['class'] });
@@ -743,7 +751,7 @@
       const row = document.createElement('div'); row.className = 'saved';
       row.innerHTML = `<div class="nm">${esc(e.name)}<div class="meta">${esc(e.sols.map(s => s.label).join(' vs '))} · ${new Date(e.ts).toLocaleDateString()}</div></div><button data-a="load">Load</button><button data-a="del">✕</button>`;
       row.querySelector('[data-a=load]').onclick = () => loadSaved(e);
-      row.querySelector('[data-a=del]').onclick = async () => { await DSAStore.remove(e.id); renderSaved(); };
+      row.querySelector('[data-a=del]').onclick = async () => { await DSAStore.remove(e.id); renderSaved(); if (window.DSASync) window.DSASync.soon(); };
       $('savedList').append(row);
     });
     const u = await DSAStore.usage();
@@ -751,20 +759,66 @@
     $('usageText').textContent = `${DSAStore.backend}: ${(u.bytes / 1024).toFixed(1)} KB used of ${(u.quota / 1048576).toFixed(0)} MB · ${list.length} saved`;
   }
   $('saveBtn').onclick = async () => {
+    try {
     const name = $('saveName').value.trim() || cur().label + ' ' + new Date().toLocaleTimeString();
     await DSAStore.save({ name, lang: st.lang, entry: st.exampleEntry, args: $('args').value, expected: $('expected').value, gen: $('gen').value, sizes: $('sizes').value,
       sols: st.sols.filter(Boolean).map(s => ({ label: s.label, codes: s.codes, entry: s.entry })) });
-    $('saveName').value = ''; renderSaved();
+    $('saveName').value = ''; renderSaved(); if (window.DSASync) window.DSASync.soon();
+    } catch (e) { toast('Could not save: this browser\'s storage may be full. Download a backup below, then delete old saved items.'); }
   };
+
+  // ---------------- drawer: solved questions + backup ----------------
+  async function renderLibrary() {
+    const all = await DSALibrary.list(), box = $('solvedList');
+    box.innerHTML = all.length ? '' : '<div class="empty">Press Run tests or Submit: every solution you try is kept here.</div>';
+    const q = $('solvedFind').value.trim().toLowerCase();
+    all.filter(e => e.q.title.toLowerCase().includes(q)).slice(0, 100).forEach(({ q, sols }) => {
+      const row = document.createElement('details'); row.className = 'solved-q';
+      row.innerHTML = `<summary><b>${sols.some(s => s.accepted) ? '✓' : '·'}</b> ${esc(q.title)} <span class="meta">${sols.length}</span></summary>`;
+      sols.forEach(s => {
+        const line = document.createElement('div'); line.className = 'saved';
+        line.innerHTML = `<div class="nm">${esc(LANG_NAME[s.lang])} · ${s.accepted ? 'Accepted' : s.total ? `${s.passed}/${s.total} passed` : 'draft'}<div class="meta">${new Date(s.updatedAt).toLocaleString()}</div></div><button>Open</button>`;
+        line.querySelector('button').onclick = () => loadSaved({ question: q, lang: s.lang, entry: null, args: s.input, expected: s.expected, gen: '', sizes: '',
+          sols: [{ label: q.title, codes: { cpp: '', java: '', py: '', [s.lang]: s.code }, entry: {} }] });
+        row.append(line);
+      });
+      box.append(row);
+    });
+    let est = null, kept = false;
+    try { est = await navigator.storage.estimate(); kept = await navigator.storage.persisted(); } catch (e) { /* not offered here (extension sandbox) */ }
+    const mb = v => (v / 1048576).toFixed(v < 10485760 ? 2 : 0) + ' MB';
+    $('dbText').textContent = `${await DSADB.backend()}: ${all.length} question${all.length === 1 ? '' : 's'}` +
+      (est ? ` · this site uses ${mb(est.usage)} of ${mb(est.quota)}` : '') + (kept ? ' · protected from auto-delete' : ' · the browser may delete it if the disk fills up, so keep a backup');
+  }
+  $('solvedFind').oninput = renderLibrary;
+  $('backupBtn').onclick = async () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([await DSALibrary.export()], { type: 'application/json' }));
+    a.download = `dsa-quest-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+  $('restoreBtn').onclick = () => $('restoreFile').click();
+  $('restoreFile').onchange = async () => {
+    const file = $('restoreFile').files[0]; $('restoreFile').value = '';
+    if (!file || !window.confirm('Restore only a backup you made yourself: code inside it can later run on your computer in "My PC" mode.\n\nRestoring adds to what is here and deletes nothing. Continue?')) return;
+    try {
+      if (file.size > 50e6) throw new Error('The file is too large.');
+      const n = await DSALibrary.import(await file.text());
+      toast(`Restored ${n.solutions} new solution(s) and ${n.saved} saved workspace(s).`);
+      setTimeout(() => location.reload(), 1200);        // the game state is read at start-up
+    } catch (e) { toast('Could not restore: ' + e.message); }
+  };
+  $('clearCacheBtn').onclick = async () => { await DSADB.cacheClear(); toast('Run cache cleared. Your solutions are untouched.'); };
   async function loadSaved(e) {
     probEx = []; if (window.DSAQuest) window.DSAQuest.leaveLevel();
+    st.question = e.question || (e.name ? { id: 'saved:' + e.id, title: e.name } : null);
     stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = e.entry || null;
     st.sols = [blankSol(e.sols[0].label, e.sols[0].codes), e.sols[1] ? blankSol(e.sols[1].label, e.sols[1].codes) : null];
     st.sols.forEach((s, i) => { if (s) s.entry = e.sols[i].entry || {}; });
     st.lang = LANG_NAME[e.lang] ? e.lang : 'cpp'; st.active = 0;
     $('args').value = e.args; $('expected').value = e.expected; $('gen').value = e.gen; $('sizes').value = e.sizes;
     $('probeOut').classList.add('hidden');
-    leaveView(true); renderLangs(); loadEditor(); renderTabs(); drawer.classList.add('hidden');
+    leaveView(true); renderLangs(); loadEditor(); renderTabs(); drawer.classList.add('hidden'); view('code');
     await refreshEntry();
   }
 
@@ -844,7 +898,8 @@
     const got = deser(result);
     return JSON.stringify(got) === JSON.stringify(exp) || flat(got) === flat(want);
   }
-  window.DSAApp = { st, go, stop, toast, allowRun, ensureRunner, refreshEntry, deser, argsFor, matches, loadWorkspace: loadSaved, examples: () => probEx };
+  const setCode = (lang, text) => { cur().codes[lang] = text; updateGutter(); };
+  window.DSAApp = { setCode, st, go, stop, toast, allowRun, ensureRunner, refreshEntry, deser, argsFor, matches, loadWorkspace: loadSaved, examples: () => probEx };
 
   // ---------------- boot ----------------
   (async function boot() {

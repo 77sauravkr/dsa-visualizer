@@ -2,11 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DSA Quest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="description" content="Run any DSA solution in C++, Java or Python step by step, from a problem link or your own code, count operations and measure time and space complexity.">
 <title>DSA Visualizer — see your code run, step by step</title>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/ide.css">
+<link rel="stylesheet" href="css/mobile.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#1a1a1a">
@@ -23,6 +29,7 @@
   <div class="langs runsw" id="runSw" role="group" aria-label="Run code on"></div>
   <span class="chip" id="helperChip">connecting…</span>
   <div class="spacer"></div>
+  <span class="contest-clock hidden" id="contestChip" title="Contest time left"></span>
   <div class="hud" id="hud" title="Your progress">
     <span class="hud-streak" id="hudStreak">0</span>
     <span class="hud-rank" id="hudRank">Rookie 1</span>
@@ -44,7 +51,12 @@
     </nav>
     <div class="pbody" id="t-quest">
       <div class="daily" id="daily"></div>
+      <div class="card revise hidden" id="revise"></div>
+      <div class="card" id="contest"></div>
       <div id="map"></div>
+      <h4>Activity</h4>
+      <div class="card report" id="report"></div>
+      <div class="activity" id="activity" aria-label="Days you solved something, last 12 weeks"></div>
       <h4>Badges</h4>
       <div class="badges" id="badges"></div>
     </div>
@@ -68,11 +80,12 @@
       <div class="code-wrap">
         <div class="editor" id="editorBox">
           <pre class="gutter" id="gutter" aria-hidden="true"></pre>
-          <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Solution code"></textarea>
+          <textarea id="editor" wrap="off" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" aria-label="Solution code"></textarea>
         </div>
         <div class="codeview hidden" id="codeView" aria-label="Running code. Click a line to jump to it, click its number for a breakpoint."></div>
       </div>
       <div class="err hidden" id="codeErr"></div>
+      <div class="keys" id="keys" role="toolbar" aria-label="Code symbols"></div>
       <div class="btns">
         <button id="runBtn">▶ Visualize</button>
         <button id="editBtn" class="hidden">✎ Edit</button>
@@ -167,16 +180,60 @@
     </div>
   </section>
 </main>
+<nav class="tabbar" aria-label="Screens">
+  <button type="button" data-view="side"><i>★</i>Quest</button>
+  <button type="button" data-view="code"><i>{ }</i>Code</button>
+  <button type="button" data-view="tests"><i>✓</i>Tests</button>
+  <button type="button" data-view="stage"><i>▶</i>Run</button>
+</nav>
 
 <div class="toast hidden" id="toast" role="status"></div>
 <div class="backdrop hidden" id="backdrop"></div>
 <aside class="drawer hidden" id="drawer" aria-label="Saved solutions and settings">
   <div class="drawer-h"><h2>Saved &amp; settings</h2><button id="drawerClose" class="icon-btn" aria-label="Close">✕</button></div>
+  <section id="installBox" class="hidden">
+    <h3>Install as an app</h3>
+    <p class="hint" id="installHint"></p>
+    <button id="installBtn" class="primary hidden">Install app</button>
+  </section>
   <section>
     <h3>Save this workspace</h3>
     <div class="row"><input id="saveName" placeholder="name, e.g. Two Sum" spellcheck="false" class="grow"><button id="saveBtn" class="primary">Save</button></div>
     <div id="savedList" class="saved-list"></div>
     <div class="usage"><div class="bar"><i id="usageBar"></i></div><div id="usageText" class="hint"></div></div>
+  </section>
+  <section>
+    <h3>Solved questions</h3>
+    <input id="solvedFind" type="search" placeholder="search by name" aria-label="Search solved questions">
+    <div id="solvedList" class="saved-list"></div>
+    <div id="dbText" class="hint"></div>
+  </section>
+  <section id="remindBox" class="hidden">
+    <h3>Daily reminder</h3>
+    <p class="hint">One notification in the evening (about 7 pm India time) if you have not solved a level that day. The server keeps only this device's push address, time zone and last solved date.</p>
+    <div class="row"><button id="remindBtn" class="primary">Turn on reminder</button></div>
+    <p class="hint" id="remindText" role="status"></p>
+  </section>
+  <section id="syncBox">
+    <h3>Cloud sync</h3>
+    <p class="hint">Keep phone and laptop the same. No account or password: a long secret <b>sync key</b> links your devices, and everything is encrypted here before it is sent.</p>
+    <div id="syncOff">
+      <div class="row"><button id="syncNew" class="primary">Turn on sync</button></div>
+      <label>Or join with a key from your other device <input id="syncKeyIn" type="password" spellcheck="false" autocomplete="off" placeholder="paste the sync key"></label>
+      <button id="syncJoin">Join</button>
+    </div>
+    <div id="syncOn" class="hidden">
+      <div class="row"><button id="syncNow" class="primary">Sync now</button><button id="syncLink">Copy link for another device</button><button id="syncCopy">Copy key</button></div>
+      <p class="hint">Anyone with the key or link can read your solutions. Lose every device and the key, and the cloud copy cannot be opened.</p>
+      <div class="row"><button id="syncLeave">Turn off here</button><button id="syncWipe">Delete cloud copy</button></div>
+    </div>
+    <p class="hint" id="syncText" role="status"></p>
+  </section>
+  <section>
+    <h3>Backup</h3>
+    <p class="hint">One file with your progress, solutions and saved workspaces. Use it to move to another browser or computer.</p>
+    <div class="row"><button id="backupBtn" class="primary">Download backup</button><button id="restoreBtn">Restore</button><button id="clearCacheBtn" title="Forget saved run results; solutions stay">Clear run cache</button></div>
+    <input id="restoreFile" type="file" accept="application/json,.json" class="hidden">
   </section>
   <section>
     <h3>Where your code runs</h3>
@@ -198,10 +255,15 @@
 <script src="js/pyrunner.js"></script>
 <script src="js/helper.js"></script>
 <script src="js/storage.js"></script>
+<script src="js/db.js"></script>
+<script src="js/library.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/game.js"></script>
 <script src="js/app.js"></script>
 <script src="js/quest.js"></script>
 <script src="js/replay.js"></script>
+<script src="js/mobile.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/remind.js"></script>
 </body>
 </html>
