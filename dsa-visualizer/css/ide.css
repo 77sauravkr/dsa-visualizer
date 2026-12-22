@@ -196,3 +196,49 @@ pre.hintbox { white-space: pre-wrap; }
 .cat-edit button.on { background: #ffa116; color: #1a1a1a; }
 .cat-edit textarea { width: 100%; min-height: 64px; resize: vertical; }
 .cat-edit input { flex: 1; min-width: 0; }
+
+/* DSA City */
+.city-card { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; text-align: left; width: 100%; margin-bottom: 10px; padding: 10px 12px; }
+.city-card small { grid-column: 2; opacity: .7; }
+.city-map, .city-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.city-map button, .city-board button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 64px; padding: 8px 4px; white-space: normal; text-align: center; }
+.city-map i { font-style: normal; font-size: 28px; }
+.city-map button.won, .city-board button.good { border-color: #2cbb5d; }
+.city-board button.bad { border-color: #ef4743; opacity: .45; }
+.city-board button.dim { opacity: .45; }
+.city-board button.wide { grid-column: 1 / -1; }
+.city-board.dense { grid-template-columns: repeat(10, 1fr); gap: 3px; }
+.city-board.dense button { min-height: 34px; min-width: 0; padding: 0; font-size: 12px; }
+.city-board.dense small { display: none; }
+.city-board small { opacity: .7; font-size: 11px; }
+.city-status { font-weight: 600; min-height: 24px; }
+.city-reveal { margin: 14px 0; padding: 12px; border-radius: 8px; border: 1px solid #2cbb5d; }
+.used details { margin-top: 8px; }
+.used .row { display: flex; flex-wrap: wrap; gap: 6px; }
+.race-box { width: min(1100px, 100%); }
+.race-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.race-top select { flex: 1; min-width: 0; }
+.race-top input[type=range] { flex: 1; min-width: 120px; }
+.race-input { overflow-wrap: anywhere; max-height: 3.2em; overflow: auto; }
+.race-lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin: 8px 0; }
+.race-lane { border: 1px solid var(--border); border-radius: 8px; padding: 10px; min-width: 0; }
+.race-lane.done { border-color: #2cbb5d; }
+.race-lane.wrong { border-color: #ef4743; }
+.race-lane h4 { margin: 0; }
+.race-lane small { opacity: .7; }
+.race-n { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.race-note { min-height: 2.8em; margin: 4px 0; font-size: 12px; }
+.race-rows { min-height: 96px; }
+.race-row span { font-size: 11px; opacity: .7; }
+.race-row div { display: flex; flex-wrap: wrap; gap: 3px; margin-bottom: 6px; max-height: 92px; overflow: auto; }
+.race-row i { font-style: normal; font-size: 12px; min-width: 22px; padding: 2px 4px; text-align: center; border: 1px solid var(--border); border-radius: 4px; }
+.race-row i.now { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 700; }
+.race-row i.look { border-color: var(--accent); }
+.race-row i.good { border-color: #2cbb5d; }
+.race-row i.off { opacity: .3; }
+.race-lane pre { font-size: 11px; overflow: auto; }
+.race-scroll { overflow-x: auto; }
+.race-scroll table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.race-scroll th, .race-scroll td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+.race-scroll td u { display: block; height: 4px; border-radius: 2px; background: var(--accent); margin-top: 3px; text-decoration: none; }
+.race-scroll td.off { opacity: .45; }

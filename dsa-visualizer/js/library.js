@@ -77,6 +77,7 @@
       },
       deleted: cleanDeleted(b.deleted),
       marks: cleanMarks(b.marks),
+      city: byKey(b.city, v => v === true),
       saved: list(b.saved).map(cleanSaved).filter(e => e.id && e.sols.length),
       questions: list(b.questions).map(cleanQuestion).filter(q => q.id),
       solutions: list(b.solutions).map(cleanSolution).filter(s => s.id && s.questionId && s.code)
@@ -84,7 +85,7 @@
   }
 
   const build = (data, now = new Date()) => ({ format: FORMAT, version: VERSION, exportedAt: now.toISOString(),
-    game: data.game || {}, deleted: data.deleted || {}, marks: data.marks || {}, saved: data.saved || [], questions: data.questions || [], solutions: data.solutions || [] });
+    game: data.game || {}, deleted: data.deleted || {}, marks: data.marks || {}, city: data.city || {}, saved: data.saved || [], questions: data.questions || [], solutions: data.solutions || [] });
 
   // newest copy of each id wins; nothing that is only on one side is dropped
   function mergeById(mine, theirs, time) {
@@ -132,7 +133,7 @@
     if (sync) saved = saved.filter(e => !(deleted[e.id] >= e.ts));
     else for (const e of theirs.saved) if (deleted[e.id]) { delete deleted[e.id]; saved = saved.map(x => x.id === e.id ? Object.assign({}, x, { ts: now }) : x); }
     const solutions = mergeById(mine.solutions, theirs.solutions.concat(spare.filter(s => !theirs.solutions.some(t => t.id === s.id))), 'updatedAt');
-    return { game, deleted, marks: mergeMarks(mine.marks, theirs.marks), saved, questions: mergeById(mine.questions, theirs.questions.concat(questions), 'updatedAt'), solutions };
+    return { game, deleted, marks: mergeMarks(mine.marks, theirs.marks), city: Object.assign({}, mine.city, theirs.city), saved, questions: mergeById(mine.questions, theirs.questions.concat(questions), 'updatedAt'), solutions };
   }
 
   // the same data always gives the same text, whatever order it arrived in: used to skip needless uploads
@@ -166,7 +167,7 @@
   // the helper token, runner choice and sync key stay out: a backup file may be shared
   async function everything() {
     const set = await Store.settings();
-    return { game: set.game, deleted: set.deleted, marks: set.marks, saved: await Store.list(), questions: await DB.all('questions'), solutions: await DB.all('solutions') };
+    return { game: set.game, deleted: set.deleted, marks: set.marks, city: set.city, saved: await Store.list(), questions: await DB.all('questions'), solutions: await DB.all('solutions') };
   }
   api.export = async () => JSON.stringify(build(await everything()), null, 1);
   // compared in the same cleaned form the other side is read in, or every sync would look like a change
@@ -178,7 +179,8 @@
     await DB.putMany('questions', out.questions);
     await DB.putMany('solutions', out.solutions);
     await Store.set('dsa.saved', out.saved);
-    await Store.setSettings({ game: out.game, deleted: out.deleted, marks: out.marks });
+    await Store.setSettings({ game: out.game, deleted: out.deleted, marks: out.marks, city: out.city });
+    if (root.DSACity) root.DSACity.card();
     return { solutions: out.solutions.length - mine.solutions.length, saved: out.saved.length - mine.saved.length, print: fingerprint(incoming) };
   };
   root.DSALibrary = api;

@@ -160,6 +160,15 @@
   const close = () => $('catalog').classList.add('hidden');
   const reset = () => { shown = 100; pick = 0; editing = ''; $('catList').scrollTop = 0; render(); };
 
+  // open the list already filtered to a topic (DSA City)
+  async function openTopic(tag) {
+    site = 'leetcode'; view = 'all'; $('catFind').value = ''; $('catDiff').value = '0';
+    await open(); await render();
+    const option = [...$('catTopic').options].find(o => o.textContent.startsWith(tag + ' ('));
+    if (option) { $('catTopic').value = option.value; reset(); }
+  }
+  root.DSACatalog = { openTopic };
+
   $('catalogBtn').onclick = open;
   $('catClose').onclick = close;
   $('catRandom').onclick = random;

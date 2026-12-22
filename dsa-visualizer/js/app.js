@@ -907,7 +907,16 @@
     return JSON.stringify(got) === JSON.stringify(exp) || flat(got) === flat(want);
   }
   const setCode = (lang, text) => { cur().codes[lang] = text; updateGutter(); };
-  window.DSAApp = { setCode, st, go, stop, toast, allowRun, ensureRunner, refreshEntry, deser, argsFor, matches, loadWorkspace: loadSaved, examples: () => probEx };
+  // put another approach in the second tab and run both side by side (from the race screen)
+  async function against(label, py, args) {
+    const other = st.sols[1];
+    if (other && other.label.indexOf('vs ') !== 0 && (other.codes.py || '').trim() && !window.confirm(`Replace "${other.label}" with this approach?`)) return;
+    st.sols[1] = blankSol('vs ' + label, { cpp: '', java: '', py });
+    st.active = 0; leaveView(true); loadEditor(); renderTabs();
+    $('args').value = args; $('expected').value = '';
+    await compare();
+  }
+  window.DSAApp = { against, setCode, st, go, stop, toast, allowRun, ensureRunner, refreshEntry, deser, argsFor, matches, loadWorkspace: loadSaved, examples: () => probEx };
 
   // ---------------- boot ----------------
   (async function boot() {

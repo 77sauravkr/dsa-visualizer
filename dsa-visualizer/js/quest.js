@@ -157,7 +157,8 @@
       l.tests.slice(0, 2).map(([a, want]) => `<pre>${l.params.map(([n], i) => `${n} = ${esc(fmt(a[i]))}`).join(', ')}\nreturns ${esc(fmt(want))}</pre>`).join('') +
       (mode === 'contest' ? '<p class="hintbox">Contest problem: no hints. Submit when ready.</p>' : mode === 'revise' ? '<p class="hintbox">Revision: solve it again from memory.</p>' : '') +
       `<ul>${mark(d, 'Pass every test')}${mark(d && d.fast, `Beat the step budget: ${l.budget.toLocaleString()} steps on the large input`)}${mark(d && d.pure, 'Solve it without the hint')}</ul>` +
-      (mode === 'contest' ? '' : hints(l, d) + quiz(l));
+      (mode === 'contest' ? '' : hints(l, d) + quiz(l)) +
+      (mode !== 'contest' && window.DSARaceData.byId(l.id) ? `<p><button data-race="${l.id}">⚖️ ${d ? 'Is this the best way? Compare' : 'Compare approaches (shows solutions)'}</button></p>` : '');
     const h = $('hintBtn'); if (h) h.onclick = () => {
       if (state.hinted[l.id]) state.more[l.id] = Math.max(1, state.more[l.id] || 1) + 1; else state.hinted[l.id] = true;
       persist(); render();
@@ -181,7 +182,7 @@
   async function openLevel(id, as = '') {
     const l = byId(id);
     if (as === 'contest' && !(inContest() && state.contest.ids.includes(id))) return;
-    if (!l || (as !== 'contest' && !G.unlocked(state, WORLDS, l))) return;
+    if (!l || (as !== 'contest' && as !== 'city' && !G.unlocked(state, WORLDS, l))) return;          // DSA City may open any level
     // revision and contest start from an empty editor and leave your level draft alone
     const saved = (as === 'contest' ? state.contest.code[id] : as === 'revise' ? null : state.code[id]) || {}, codes = {};
     for (const lang of ['cpp', 'java', 'py']) codes[lang] = saved[lang] || starter(l, lang);
@@ -304,6 +305,7 @@
       <p>+${res.xp} XP${res.daily ? ` · +${res.daily} daily bonus` : ''}${res.revised ? ` · +${res.revised} revision` : ''}</p>
       ${res.badges.map(b => `<p>🏅 New badge: <b>${G.BADGES[b][0]}</b></p>`).join('')}
       ${res.stars.fast ? '' : `<p class="hint">Missing star: do it in ${l.budget.toLocaleString()} steps or fewer.</p>`}
+      ${window.DSARaceData.byId(l.id) ? `<button data-w="race" data-race="${l.id}">⚖️ Is this the best way? Compare</button>` : ''}
       <div class="row"><button data-w="stay">Stay</button>${next && G.unlocked(state, WORLDS, next) ? '<button class="primary" data-w="next">Next level →</button>' : ''}</div></div>`;
     d.onclick = e => {
       const w = e.target.dataset.w;
@@ -355,7 +357,7 @@
     render(); if (state.contest) tick();
   }
 
-  window.DSAQuest = { onEdit, leaveLevel, showTab, guessed, openLevel, flush, reload };
+  window.DSAQuest = { current: () => level, onEdit, leaveLevel, showTab, guessed, openLevel, flush, reload };
   render();
   DSAStore.settings().then(s => {
     if (s.game) state = Object.assign(G.fresh(), s.game);

@@ -5,6 +5,10 @@ arrays with pointer arrows, 2D DP tables, hash maps/sets, linked lists, trees, s
 It counts what your code actually does (steps, loop iterations, calls, memory), runs it on growing inputs to work out
 time and space complexity, and compares brute force against the optimal solution. **No AI API, no account, no cost.**
 
+## Which way is best?
+
+Solved a level, or stuck on one? **Compare** runs two or three approaches to it side by side on the same input, draws the data structure each one uses (hash map, stack, heap, tree…), counts every step, shows how the counts grow with the input and says which one wins and when you would pick another. Some shortcuts are deliberately wrong, so you can see them fail. In Python you can race your own code against any of them. There are 14 comparisons: 10 quest levels, plus queue, heap, linked list and tree.
+
 ## Quest mode
 
 32 levels in eight worlds (arrays, strings, binary search, stacks, dynamic programming, linked lists, trees, graphs), each with up to three stars:
@@ -79,6 +83,9 @@ A push notification at about 7 pm India time (`vercel.json` cron) on days you ha
 
 Filter by level, topic or company. The ☆ on a row holds a bookmark, a solved tick, notes and your own sheets; these are part of backup and sync.
 
+## DSA City
+The card at the top of the Quest tab opens ten places, one per topic. You solve a small puzzle first and only then see the idea, where it is used in real life, a level to code it in and matching questions. A fetched question shows the same real-life card for its topics (from LeetCode tags; for other sites you pick the topic).
+
 ## On a phone
 Open the site and install it: Android (Chrome) **Settings → Install app**; iPhone (Safari) **Share → Add to Home Screen**. It opens full screen with four tabs (Quest, Code, Tests, Run) and a row of code symbols above the keyboard. Phones use the online server, or Python in the browser (which also works offline after the first load).
 
@@ -94,7 +101,7 @@ Open the site and install it: Android (Chrome) **Settings → Install app**; iPh
 
 ## Tests
 ```bash
-node --test tests/levels.test.js tests/runner.test.js tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js tests/library.test.js tests/sync.test.js tests/remind.test.js tests/catalog.test.js   # unit + 6 examples x 3 languages
+node --test tests/levels.test.js tests/runner.test.js tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js tests/library.test.js tests/sync.test.js tests/remind.test.js tests/catalog.test.js tests/city.test.js   # unit + 6 examples x 3 languages
 node tests/sheet/run.js                                                           # the Striver-sheet corpus
 node tests/sheet/run.js batch7 --no-probe                                          # one batch, no complexity probes
 ```

@@ -33,6 +33,8 @@
 
 ### 🎮 Keep coming back
 - 32 levels in 8 worlds, with XP, stars, streaks, badges and boss levels
+- **Which way is best?**: watch different data structures race on the same problem, step by step, and see why one wins.
+- **DSA City:** one puzzle per topic, then where that idea is used in real life
 - Three-step hints and a time-complexity guessing game
 - Spaced revision, a weak-topic report and an activity map
 - 30-minute contests, and links that challenge a friend to the same three problems

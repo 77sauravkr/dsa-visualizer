@@ -51,6 +51,7 @@
       <button data-tab="t-stats">Cost</button>
     </nav>
     <div class="pbody" id="t-quest">
+      <button class="city-card" id="cityBtn">🏙️ <b>DSA City</b><small>Learn each topic by playing · <span id="cityCount">0/10 topics</span></small></button>
       <div class="daily" id="daily"></div>
       <div class="card revise hidden" id="revise"></div>
       <div class="card" id="contest"></div>
@@ -208,6 +209,27 @@
     <div class="cat-list" id="catList"></div>
   </div>
 </div>
+<div class="catalog hidden" id="city">
+  <div class="cat-card" role="dialog" aria-label="DSA City">
+    <div class="cat-h"><h2>🏙️ DSA City</h2><button id="cityClose" class="icon-btn" aria-label="Close">✕</button></div>
+    <div class="cat-list" id="cityBody"></div>
+  </div>
+</div>
+<div class="catalog hidden" id="race">
+  <div class="cat-card race-box" role="dialog" aria-label="Compare approaches">
+    <div class="cat-h"><h2>⚖️ Which way is best?</h2><button id="raceClose" class="icon-btn" aria-label="Close">✕</button></div>
+    <div class="cat-list" id="raceBody">
+      <div class="race-top"><select id="racePick" aria-label="Problem"></select><button id="raceNew">New input</button></div>
+      <p class="hint race-input" id="raceInput"></p>
+      <div class="race-top"><button class="primary" id="racePlay">▶ Play</button><button id="raceStep">Step</button><input type="range" id="raceScrub" min="0" value="0" aria-label="Step"></div>
+      <div class="race-lanes" id="raceLanes"></div>
+      <div id="raceMine"></div>
+      <h4>Steps as the input grows</h4>
+      <div class="race-scroll"><table id="raceTable"></table></div>
+      <div class="city-reveal" id="raceVerdict"></div>
+    </div>
+  </div>
+</div>
 <div class="backdrop hidden" id="backdrop"></div>
 <aside class="drawer hidden" id="drawer" aria-label="Saved solutions and settings">
   <div class="drawer-h"><h2>Saved &amp; settings</h2><button id="drawerClose" class="icon-btn" aria-label="Close">✕</button></div>
@@ -286,5 +308,9 @@
 <script src="js/sync.js"></script>
 <script src="js/remind.js"></script>
 <script src="js/catalog.js"></script>
+<script src="js/race-data.js"></script>
+<script src="js/race.js"></script>
+<script src="js/city-games.js"></script>
+<script src="js/city.js"></script>
 </body>
 </html>
