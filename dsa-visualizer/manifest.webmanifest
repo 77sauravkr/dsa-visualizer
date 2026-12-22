@@ -1,0 +1,10 @@
+{
+  "name": "DSA Quest",
+  "short_name": "DSA Quest",
+  "description": "Solve DSA levels and watch your code run step by step.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0f0f0f",
+  "theme_color": "#1a1a1a",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

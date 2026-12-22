@@ -5,18 +5,38 @@ arrays with pointer arrows, 2D DP tables, hash maps/sets, linked lists, trees, s
 It counts what your code actually does (steps, loop iterations, calls, memory), runs it on growing inputs to work out
 time and space complexity, and compares brute force against the optimal solution. **No AI API, no account, no cost.**
 
-## How it runs, and where
+## Quest mode
 
-| Language | Runs in | Needs |
-|---|---|---|
-| C++ | the **local helper** on your computer (`clang++`/`g++`) | `node helper/server.js` |
-| Java | the **local helper** (`javac` + `java`) | `node helper/server.js` |
-| Python | the **local helper** (`python3`, traced with `sys.settrace`) | `node helper/server.js` |
+20 levels in five worlds (arrays, strings, binary search, stacks, dynamic programming), each with up to three stars:
+pass every test, stay inside a step budget on a large input, and solve it without the hint. XP, ranks, a daily streak,
+badges and boss levels. Progress is saved in your browser only.
 
-C++ and Java cannot be compiled inside a browser tab in any practical way, so a small helper on your own machine does it.
-The helper only listens on `127.0.0.1`, rejects requests from other websites, and requires a secret token.
+Also: **Run tests** (every case at once), click a code line to jump to it, click its number for a breakpoint,
+**Guess mode** (predict the next value), **⤓ Video** (save a dry run), install it as an app (Python in the browser works offline),
+and with the extension a **Visualize** button on LeetCode problem pages.
 
-### Option A: web app (simplest)
+## Where your code runs: you choose
+
+Pick it with the switch at the top of the page (**Browser** appears when the language is Python). The choice is remembered.
+
+| Switch | Languages | Needs | Good for |
+|---|---|---|---|
+| **Server** (default on the web page) | C++, Java, Python | nothing | trying it quickly; the free server is slow to compile and sleeps when idle |
+| **My PC** | C++, Java, Python | `node helper/server.js` + `clang++`/`g++`, a JDK, `python3` | speed, privacy, offline |
+| **Browser** | Python only | nothing (downloads a few MB once) | no server, no install; your code is not sent anywhere |
+
+### Connect the web page to your computer
+```bash
+node helper/server.js
+```
+Open the `#connect=…` link it prints (keep that link private: it holds your token). Chrome may ask to allow access to the local network; allow it.
+If your browser blocks a web page from reaching `127.0.0.1` (Safari does), open http://127.0.0.1:7878 instead: the helper serves the same app.
+
+C++ and Java cannot be compiled inside a browser tab in any practical way, which is why they need a server or your computer.
+The helper only listens on `127.0.0.1`, accepts only itself, this project's web page and the extension, and requires a secret token.
+Code that arrived in a share link asks for confirmation before it runs on your computer.
+
+### Option A: web app served by the helper
 ```bash
 node helper/server.js          # prints the URL and a token; serves the app too
 # open http://127.0.0.1:7878
@@ -45,7 +65,7 @@ The extension asks for two permissions only: `storage` and access to `http://127
 
 ## Tests
 ```bash
-node --test tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js   # unit + 6 examples x 3 languages
+node --test tests/levels.test.js tests/runner.test.js tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js   # unit + 6 examples x 3 languages
 node tests/sheet/run.js                                                           # the Striver-sheet corpus
 node tests/sheet/run.js batch7 --no-probe                                          # one batch, no complexity probes
 ```
@@ -69,6 +89,5 @@ recursion/backtracking, stacks and sliding window, greedy, bits and math, DP, gr
   Whole programs that read the keyboard (`cin`, `scanf`, `getline`, `Scanner`, `BufferedReader`) also work: the Input box is their stdin and what they print is the result.
   `switch` bodies and lambdas are not traced line by line; C++ parameter types limited to ints, floats, bool, char, string, `vector`, `pair`, sets, `ListNode*`, `TreeNode*`;
   Java parameter types to primitives, `String`, arrays, `List`, `Set`, `ListNode`, `TreeNode`.
-- Linked lists and trees render as ordered cells (level order for trees), not node-and-arrow diagrams.
 
 See `PLAN.md` for the design.

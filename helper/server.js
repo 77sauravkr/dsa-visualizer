@@ -28,8 +28,13 @@ if (!PUBLIC) {
 }
 if (!PUBLIC && !TOKEN) { TOKEN = crypto.randomBytes(24).toString('hex'); fs.writeFileSync(TOKEN_FILE, TOKEN, { mode: 0o600 }); }
 
+// The published web page. Locally it may call this helper ("Run on: My computer") but still needs the token.
+const SITE = process.env.DSA_SITE || 'https://dsa-visualizer-nu-nine.vercel.app';
 const SELF = [`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`];
-const originOk = o => PUBLIC ? !!o && (ALLOWED.includes(o) || /^chrome-extension:\/\/[a-p]{32}$/.test(o)) : (!o || SELF.includes(o) || /^chrome-extension:\/\/[a-p]{32}$/.test(o));
+const EXTENSION = /^chrome-extension:\/\/[a-p]{32}$/;
+const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/;     // a page served by someone's own helper choosing "Online server"
+const originOk = o => PUBLIC ? !!o && (ALLOWED.includes(o) || LOOPBACK.test(o) || EXTENSION.test(o))
+  : (!o || SELF.includes(o) || o === SITE || ALLOWED.includes(o) || EXTENSION.test(o));
 
 // ---- hosted-mode guards
 const hits = new Map();
@@ -57,7 +62,7 @@ async function slot(fn) {
 }
 const WEIGHT = { '/analyze': 0.3, '/run': 2, '/probe': 8, '/problem': 3, '/health': 0 };
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.wasm': 'application/wasm' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.wasm': 'application/wasm' };
 
 function cors(req, res) {
   const o = req.headers.origin;
@@ -65,6 +70,7 @@ function cors(req, res) {
     res.setHeader('Access-Control-Allow-Origin', o);
     res.setHeader('Access-Control-Allow-Headers', 'content-type, x-dsa-token');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    if (req.headers['access-control-request-private-network']) res.setHeader('Access-Control-Allow-Private-Network', 'true');
     res.setHeader('Vary', 'Origin');
   }
 }
@@ -152,7 +158,7 @@ server.listen(PORT, PUBLIC ? '0.0.0.0' : '127.0.0.1', async () => {
   console.log(`\nDSA Visualizer helper  ->  http://127.0.0.1:${PORT}`);
   console.log(`  C++ : ${t.cpp || 'NOT FOUND (install Xcode command line tools / clang++)'}`);
   console.log(`  Java: ${t.javaOk ? t.java : 'NOT FOUND (install a JDK)'}`);
-  if (!PUBLIC) { console.log(`  Token (paste into the browser extension once): ${TOKEN}`); console.log(`  Token file: ${TOKEN_FILE}`); }
+  if (!PUBLIC) { console.log(`  Use it from the web page (keep this private):\n      ${SITE}/#connect=${PORT}.${TOKEN}`); console.log(`  Token (paste into the browser extension once): ${TOKEN}`); console.log(`  Token file: ${TOKEN_FILE}`); }
   console.log(`  Build cache: ${exec.CACHE}  (auto-pruned to 300 MB / 14 days${pruned ? '; removed ' + pruned + ' old builds' : ''})\n`);
 });
 module.exports = { server };

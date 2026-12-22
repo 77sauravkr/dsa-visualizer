@@ -6,78 +6,120 @@
 <meta name="description" content="Run any DSA solution in C++, Java or Python step by step, from a problem link or your own code, count operations and measure time and space complexity.">
 <title>DSA Visualizer — see your code run, step by step</title>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/ide.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1a1a1a">
 <!--DSA_CONFIG-->
-<script>try{var t=localStorage.getItem('dsa.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;}catch(e){}</script>
+<script>try{var t=localStorage.getItem('dsa.theme')||('dark');document.documentElement.dataset.theme=t;}catch(e){}</script>
 </head>
 <body>
-<header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true">◆</span><span>DSA Visualizer</span><span class="sub">see your code run, step by step</span></div>
-  <form class="linkbar top-link" id="probForm">
-    <input id="probUrl" type="url" placeholder="Paste a LeetCode, GeeksforGeeks or Coding Ninjas problem link" spellcheck="false" autocomplete="off" aria-label="Problem link">
-    <button id="probFetch" class="primary" type="submit">Fetch</button>
+<header class="bar">
+  <div class="brand"><img src="icon.svg" alt="" width="22" height="22"><span>DSA <b>Quest</b></span></div>
+  <form class="linkbar" id="probForm">
+    <input id="probUrl" type="url" placeholder="Paste a LeetCode / GFG / Coding Ninjas link" spellcheck="false" autocomplete="off" aria-label="Problem link">
+    <button id="probFetch" type="submit">Fetch</button>
   </form>
-  <div class="top-r">
-    <label class="sel-l">Example
-      <select id="exampleSel"></select>
-    </label>
-    <span class="chip" id="helperChip" title="Runner that compiles and runs C++, Java and Python">helper: …</span>
-    <button id="shareBtn" title="Copy a link to this solution and input">🔗 Share</button>
-    <button id="themeBtn" class="icon-btn" title="Switch light / dark theme" aria-label="Switch theme">◐</button>
-    <button id="settingsBtn" title="Saved solutions, helper, storage">Saved &amp; settings</button>
+  <div class="langs runsw" id="runSw" role="group" aria-label="Run code on"></div>
+  <span class="chip" id="helperChip">connecting…</span>
+  <div class="spacer"></div>
+  <div class="hud" id="hud" title="Your progress">
+    <span class="hud-streak" id="hudStreak">0</span>
+    <span class="hud-rank" id="hudRank">Rookie 1</span>
+    <span class="hud-bar"><i id="hudBar"></i></span>
+    <span class="hud-xp" id="hudXp">0 XP</span>
   </div>
+  <button id="muteBtn" class="icon-btn" title="Sound on / off" aria-label="Sound">♪</button>
+  <button id="shareBtn" class="icon-btn" title="Copy a link to this solution and input" aria-label="Share">↗</button>
+  <button id="themeBtn" class="icon-btn" title="Light / dark" aria-label="Switch theme">◐</button>
+  <button id="settingsBtn" title="Saved solutions, helper, storage">Settings</button>
 </header>
 
-<main class="layout">
-  <!-- COLUMN 1: problem + input -->
-  <section class="panel problem-panel">
-    <div class="panel-h"><h2><span class="num">1</span>Problem &amp; input</h2></div>
-    <div class="probinfo hidden" id="probInfo"></div>
-    <p class="hint prob-hint">Paste a problem link above to load its statement and examples, or pick an example. You can also type your own input.</p>
-    <div class="inputs">
-      <label>Function <select id="entrySel"></select></label>
-      <label>Input <span class="sub-l" id="argsHint">paste it any way: <code>nums = [2,7,11,15], target = 9</code> or one value per line</span>
-        <textarea id="args" rows="4" spellcheck="false"></textarea>
-      </label>
-      <label>Expected output <span class="sub-l">optional</span> <input id="expected" placeholder="e.g. [0, 1]" spellcheck="false"></label>
+<main class="ide">
+  <section class="pane side" id="side">
+    <nav class="ptabs" data-group="side">
+      <button data-tab="t-quest" class="on">Quest</button>
+      <button data-tab="t-problem">Problem</button>
+      <button data-tab="t-stats">Cost</button>
+    </nav>
+    <div class="pbody" id="t-quest">
+      <div class="daily" id="daily"></div>
+      <div id="map"></div>
+      <h4>Badges</h4>
+      <div class="badges" id="badges"></div>
     </div>
-  </section>
-
-  <!-- COLUMN 2: code -->
-  <section class="panel code-panel">
-    <div class="panel-h"><h2><span class="num">2</span>Your code</h2><span class="hint">Compiled and run for real. No AI API needed.</span></div>
-    <div class="tabs-row"><div class="tabs" id="tabs"></div>
-      <div class="langs" id="langs" role="group" aria-label="Language"></div></div>
-    <div class="code-wrap">
-      <div class="editor" id="editorBox">
-        <pre class="gutter" id="gutter" aria-hidden="true"></pre>
-        <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Solution code"></textarea>
+    <div class="pbody hidden" id="t-problem">
+      <div id="levelInfo"></div>
+      <div class="probinfo hidden" id="probInfo"></div>
+      <div id="freeInfo">
+        <p class="hint">Practice mode: pick an example, paste a problem link above, or just write your own code.</p>
+        <label class="sel-l">Example <select id="exampleSel"></select></label>
       </div>
-      <div class="codeview hidden" id="codeView" aria-label="Running code"></div>
     </div>
-    <div class="err hidden" id="codeErr"></div>
-    <div class="row btns">
-      <button id="runBtn" class="primary">▶ Visualize</button>
-      <button id="editBtn" class="hidden">✎ Edit code</button>
-      <button id="cmpBtn" title="Run both solutions on this input and watch them side by side">⇄ Compare side by side</button>
+    <div class="pbody hidden" id="t-stats">
+      <div class="cards" id="stats"><div class="empty">Run a visualization to see operation counts, memory and time.</div></div>
     </div>
   </section>
 
-  <!-- RIGHT: stage -->
-  <section class="panel stage-panel">
-    <div class="stage-h">
-      <h2><span class="num">3</span>Watch it run</h2>
-      <div class="stepinfo" id="stepInfo">no run yet</div>
-    </div>
-    <div class="stage" id="stage">
-      <div class="placeholder" id="placeholder">
+  <div class="mid">
+    <section class="pane code-pane">
+      <div class="tabs-row"><div class="tabs" id="tabs"></div>
+        <div class="langs" id="langs" role="group" aria-label="Language"></div></div>
+      <div class="code-wrap">
+        <div class="editor" id="editorBox">
+          <pre class="gutter" id="gutter" aria-hidden="true"></pre>
+          <textarea id="editor" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Solution code"></textarea>
+        </div>
+        <div class="codeview hidden" id="codeView" aria-label="Running code. Click a line to jump to it, click its number for a breakpoint."></div>
+      </div>
+      <div class="err hidden" id="codeErr"></div>
+      <div class="btns">
+        <button id="runBtn">▶ Visualize</button>
+        <button id="editBtn" class="hidden">✎ Edit</button>
+        <button id="cmpBtn" title="Run both solutions on this input and watch them side by side">⇄ Compare</button>
+        <span class="spacer"></span>
+        <button id="testBtn" title="Run every test case">Run tests</button>
+        <button id="submitBtn" class="primary hidden" title="Run all tests and the speed check, earn stars">Submit</button>
+      </div>
+    </section>
+
+    <section class="pane case-pane">
+      <nav class="ptabs" data-group="case">
+        <button data-tab="t-case" class="on">Testcase</button>
+        <button data-tab="t-result">Result</button>
+      </nav>
+      <div class="pbody" id="t-case">
+        <div class="inputs">
+          <label>Function <select id="entrySel"></select></label>
+          <label>Input <span class="sub-l" id="argsHint">paste it any way: <code>nums = [2,7,11,15], target = 9</code> or one value per line</span>
+            <textarea id="args" rows="3" spellcheck="false"></textarea></label>
+          <label>Expected output <span class="sub-l">optional</span> <input id="expected" placeholder="e.g. [0, 1]" spellcheck="false"></label>
+        </div>
+      </div>
+      <div class="pbody hidden" id="t-result"><p class="hint">Press <b>Run tests</b> to check every case at once.</p></div>
+    </section>
+  </div>
+
+  <section class="pane stage-pane">
+    <nav class="ptabs" data-group="stage">
+      <button data-tab="t-run" class="on">Dry run</button>
+      <button data-tab="t-big">Complexity</button>
+      <span class="spacer"></span>
+      <label class="chk" title="Guess each new value before you see it, for XP"><input type="checkbox" id="guessChk"> Guess mode</label>
+      <button id="videoBtn" title="Save this dry run as a video">⤓ Video</button>
+      <span class="stepinfo" id="stepInfo">no run yet</span>
+    </nav>
+    <div class="pbody run-body" id="t-run">
+      <div class="stage" id="stage">
+        <div class="placeholder" id="placeholder">
         <div class="ph-big">See your code run, step by step</div>
         <ol class="steps">
-          <li><span><b>Paste a problem link</b> and press Fetch, or pick an example at the top</span></li>
+          <li><span><b>Pick a level</b> on the Quest map, or paste a problem link</span></li>
           <li><span>Write or paste <b>your own solution</b> in the editor</span></li>
-          <li><span>Press <b>▶ Visualize</b></span></li>
+          <li><span><b>▶ Visualize</b> to watch it, <b>Submit</b> to earn stars</span></li>
           <li><span>Step with <kbd>←</kbd> <kbd>→</kbd> or press <kbd>Space</kbd> to play</span></li>
         </ol>
-        <p class="ph-note">C++, Java and Python run on an online runner, so nothing to install (the first run after a quiet spell can take up to a minute). Prefer your own machine? <button class="linklike" data-open="settings">Use a local helper</button>.</p>
+        <p class="ph-note">Use the switch at the top: <b>Server</b> (nothing to install; the first run after a quiet spell can take up to a minute) or <b>My PC</b> (fastest, works offline). Python can also run in the <b>Browser</b>. <button class="linklike" data-open="settings">Set up your PC</button>.</p>
       </div>
       <div class="cmp hidden" id="cmp"></div>
       <div class="viz hidden" id="viz">
@@ -86,8 +128,9 @@
         <div id="collections" class="collections"></div>
         <div class="box"><div class="box-h">Call stack</div><div class="stack" id="stack"></div></div>
       </div>
-    </div>
-    <div class="banner hidden" id="banner"></div>
+    <div class="guess hidden" id="guess"></div>
+      </div>
+      <div class="banner hidden" id="banner"></div>
     <div class="controls">
       <button id="bFirst" title="First step (Home)" aria-label="First step">⏮</button>
       <button id="bPrev" title="Back (←)" aria-label="Previous step">◀</button>
@@ -98,21 +141,10 @@
       <label class="speed">Slow<input type="range" id="speed" min="1" max="30" value="4" aria-label="Speed">Fast</label>
     </div>
     <div class="logs hidden" id="logs"></div>
-  </section>
-
-  <!-- STATS -->
-  <section class="panel stats-panel">
-    <h2><span class="num">4</span>What did it cost?</h2>
-    <div class="cards" id="stats"><div class="empty">Run a visualization to see operation counts, memory and time.</div></div>
-  </section>
-
-  <!-- COMPLEXITY / COMPARE -->
-  <section class="panel probe-panel">
-    <div class="stage-h">
-      <h2><span class="num">5</span>Complexity &amp; compare</h2>
-      <div class="hint">Runs each solution on growing inputs and works out its Big-O. Add a second solution to compare.</div>
+  
     </div>
-    <div class="probe-in">
+    <div class="pbody hidden" id="t-big">
+      <div class="probe-in">
       <label class="grow">Input generator for size <code>n</code> (returns the argument list)
         <input id="gen" spellcheck="false">
       </label>
@@ -131,6 +163,8 @@
       <div class="legend" id="legend"></div>
       <div class="table-wrap"><table id="probeTable"></table></div>
     </div>
+  
+    </div>
   </section>
 </main>
 
@@ -145,7 +179,7 @@
     <div class="usage"><div class="bar"><i id="usageBar"></i></div><div id="usageText" class="hint"></div></div>
   </section>
   <section>
-    <h3>C++ / Java / Python runner</h3>
+    <h3>Where your code runs</h3>
     <p class="hint" id="helperInfo"></p>
     <div id="tokenRow" class="hidden">
       <label>Helper token <input id="tokenIn" placeholder="paste the token printed by the helper" spellcheck="false"></label>
@@ -155,14 +189,19 @@
   </section>
 </aside>
 
-<footer>Counts are measured by instrumenting your code, not guessed. A sort call (<code>sort()</code>, <code>Arrays.sort</code>, <code>sorted()</code>…) counts as n log n steps; other library routines such as <code>find()</code>, <code>includes()</code> or <code>sum()</code> count as one step, and the Real time metric shows their true cost. Memory is an estimate (cells held by your variables, input excluded).</footer>
-
 <script src="js/config.js"></script>
 <script src="js/complexity.js"></script>
 <script src="js/examples.js"></script>
 <script src="js/viz.js"></script>
+<script src="js/literal.js"></script>
+<script src="js/generator.js"></script>
+<script src="js/pyrunner.js"></script>
 <script src="js/helper.js"></script>
 <script src="js/storage.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/game.js"></script>
 <script src="js/app.js"></script>
+<script src="js/quest.js"></script>
+<script src="js/replay.js"></script>
 </body>
 </html>

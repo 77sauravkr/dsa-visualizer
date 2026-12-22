@@ -8,11 +8,14 @@
   const LANG_NAME = { cpp: 'C++', java: 'Java', py: 'Python' };
   const { fmt } = window.DSAFmt;
   const PH_HTML = document.getElementById('placeholder').innerHTML;   // first-run guide, restored when no run is shown
-  const lit = t => new Function('list', 'tree', 'return (' + t + ')')(a => a, a => a);   // list([..]) / tree([..]) are sent to the helper as plain arrays
-  const HOSTED = !!window.DSA_API_URL && !window.DSA_HELPER && !window.DSA_BRIDGE;
-  const helperMsg = () => HOSTED && !(DSAHelper.cfg.token)
-    ? 'The online runner is not answering yet. It sleeps when idle and needs up to a minute to wake: wait a little and press the button again.'
-    : 'C++, Java and Python are run by a small helper on your computer, and it is not connected. In a terminal, run  node helper/server.js  and open the address it prints (or paste its token under Saved & settings).';
+  const lit = window.DSALiteral.parse;   // never eval: input text can come from a share link
+  const RUNNER_NAME = { local: 'My PC', online: 'Server', browser: 'Browser' };
+  const RUNNER_TIP = { local: 'Run on your computer (needs the helper)', online: 'Run on the online server, nothing to install', browser: 'Run Python inside this tab' };
+  const helperMsg = () => ({
+    online: 'The online server is not answering yet. It sleeps when idle and needs up to a minute to wake: wait a little and press the button again.',
+    local: 'Your computer\'s helper is not connected. In a terminal, run  node helper/server.js  and open the link it prints (or paste its token under Saved & settings).',
+    browser: 'Python could not be started in this browser. Check your internet connection, or switch to Server or My PC.'
+  })[DSAHelper.mode];
   const blankSol = (label, codes) => ({ label, codes, entry: {}, fns: {}, meta: {} });
 
   const TEMPLATE_B = {
@@ -25,7 +28,7 @@
     sols: [blankSol('Solution A', { cpp: '', java: '', py: '' }), null],
     lang: 'cpp', active: 0, mode: 'edit',
     run: null, runs: [null, null], steps: [], idx: 0, playing: false, timer: null,
-    probe: [null, null], metric: 'ops', helperOk: false, helperInfo: null, exampleEntry: null
+    probe: [null, null], metric: 'ops', helperOk: false, helperInfo: null, exampleEntry: null, fromLink: false
   };
   const cur = () => st.sols[st.active];
   const code = (sol = cur()) => sol.codes[st.lang] || '';
@@ -38,7 +41,7 @@
     gutter.textContent = s;
     gutter.scrollTop = editor.scrollTop;
   }
-  editor.addEventListener('input', () => { cur().codes[st.lang] = editor.value; updateGutter(); scheduleEntryRefresh(); });
+  editor.addEventListener('input', () => { cur().codes[st.lang] = editor.value; updateGutter(); scheduleEntryRefresh(); if (window.DSAQuest) window.DSAQuest.onEdit(); });
   editor.addEventListener('scroll', () => { gutter.scrollTop = editor.scrollTop; });
   editor.addEventListener('keydown', e => {
     if (e.key === 'Tab') { e.preventDefault(); editor.setRangeText('  ', editor.selectionStart, editor.selectionEnd, 'end'); editor.dispatchEvent(new Event('input')); }
@@ -98,11 +101,12 @@
 
   // ---------------- language + tabs ----------------
   function renderLangs() {
+    renderRunSw();
     $('langs').innerHTML = '';
     LANGS.forEach(([id, name]) => {
       const b = document.createElement('button');
       b.textContent = name; b.className = st.lang === id ? 'on' : '';
-      if (!st.helperOk) b.title = 'Needs the local helper (node helper/server.js)';
+      if (DSAHelper.mode === 'browser' && id !== 'py') { b.title = 'Needs the Server or My PC'; b.classList.add('off'); }
       b.onclick = () => setLang(id);
       $('langs').append(b);
     });
@@ -143,6 +147,7 @@
   exSel.addEventListener('change', () => loadExample(+exSel.value));
   async function loadExample(i) {
     const ex = DSA_EXAMPLES[i];
+    probEx = []; if (window.DSAQuest) window.DSAQuest.leaveLevel();
     stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = ex.entry; $('probInfo').classList.add('hidden');
     st.sols[0] = blankSol(ex.a.label, { cpp: ex.a.cpp, java: ex.a.java, py: ex.a.py || '' });
     st.sols[1] = ex.b ? blankSol(ex.b.label, { cpp: ex.b.cpp, java: ex.b.java, py: ex.b.py || '' }) : null;
@@ -174,18 +179,19 @@
     box.classList.remove('hidden');
     const sel = $('probEx'); if (sel) sel.onchange = () => setExample(+sel.value);
   }
-  async function fetchProblem(ev) {
-    ev.preventDefault();
+  async function fetchProblem(ev, keepCode) {
+    if (ev) ev.preventDefault();
     const url = $('probUrl').value.trim(); if (!url) return;
-    if (!st.helperOk) { showErr(helperMsg()); return; }
+    if (!await ensureRunner()) return;
     const btn = $('probFetch'); btn.disabled = true; btn.textContent = 'Fetching…';
     try {
       const p = await DSAHelper.problem(url);
       if (p.error) { showErr(p.error); return; }
       stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; $('probeOut').classList.add('hidden');
       st.exampleEntry = p.entry || null;
+      if (window.DSAQuest) { window.DSAQuest.leaveLevel(); window.DSAQuest.showTab('t-problem'); }
       // a page without starter code (not LeetCode) keeps whatever is in the editor
-      if (p.starter.cpp || p.starter.java || p.starter.py) {
+      if (!keepCode && (p.starter.cpp || p.starter.java || p.starter.py)) {
         st.sols[0] = blankSol(p.title, { cpp: p.starter.cpp, java: p.starter.java, py: p.starter.py || '' }); st.sols[1] = null; st.active = 0;
       }
       renderProblem(p);
@@ -332,7 +338,7 @@
         args = (pa.stdin ? orderByParams(pa.lits, fn) : pa.lits).map(lit);
       }
     } catch (e) { return { error: 'Could not read the input: ' + e.message }; }
-    btn.textContent = (label ? label + ': ' : '') + (HOSTED && !DSAHelper.cfg.token ? 'Compiling… (new code takes ~20 s online)' : 'Compiling…');
+    btn.textContent = (label ? label + ': ' : '') + (DSAHelper.mode === 'browser' ? 'Running…' : DSAHelper.mode === 'online' && lang !== 'py' ? 'Compiling… (new code takes ~20 s online)' : 'Compiling…');
     const result = await DSAHelper.run({ lang, code: src, entry, args, mode: 'trace', timeRaw: true });
     if (result.compileError) return { error: (label ? label + ': ' : '') + name + ' compile error — ' + result.compileError.message };
     return { run: { code: src, lang, meta: { indexMap: (sol.meta[lang] && sol.meta[lang].indexMap) || {} }, result, entry } };
@@ -342,7 +348,7 @@
     const sol = cur(), lang = st.lang;
     const btn = $('runBtn'); btn.disabled = true; btn.textContent = 'Running…';
     try {
-      if (!st.helperOk) { showErr(helperMsg()); return; }
+      if (!allowRun() || !await ensureRunner()) return;
       const r = await execSolution(sol, lang, btn);
       if (r.error) { showErr(r.error); return; }
       showErr(null);
@@ -354,6 +360,7 @@
   $('runBtn').onclick = visualize;
 
   function load(run) {
+    if (window.DSAQuest) window.DSAQuest.showTab('t-run');
     const r = run.result;
     let last = null;                       // steps without their own snapshot reuse the previous one
     st.steps = r.steps.map(s => { if (s.vars) last = s.vars; else s.vars = last || {}; return s; });
@@ -426,7 +433,7 @@
   const normSteps = r => { let last = null; return r.steps.map(x => { if (x.vars) last = x.vars; else x.vars = last || {}; return x; }); };
   async function compare() {
     const btn = $('cmpBtn'), lang = st.lang;
-    if (!st.helperOk) { showErr(helperMsg()); return; }
+    if (!allowRun() || !await ensureRunner()) return;
     if (!st.sols[1]) { showErr('Add a second solution first (the "+ Add solution to compare" tab), then press Compare again.'); return; }
     btn.disabled = true; stop();
     try {
@@ -511,6 +518,7 @@
       if (!st.playing) return;
       if (st.idx >= st.steps.length - 1) { stop(); return; }
       go(st.idx + 1);
+      if (window.DSAReplay && window.DSAReplay.isBreak(st.steps[st.idx])) { stop(); return; }
       st.timer = setTimeout(tick, 1000 / (+$('speed').value));
     };
     st.timer = setTimeout(tick, 1000 / (+$('speed').value));
@@ -559,9 +567,9 @@
     const sizes = $('sizes').value.split(/[,\s]+/).map(Number).filter(n => n > 0 && isFinite(n));
     const gen = $('gen').value.trim();
     if (!gen || !sizes.length) { showErr('Give an input generator and at least one size.'); return; }
-    let genFn;
-    try { genFn = lit(gen); } catch (e) { showErr('Input generator error: ' + e.message); return; }
-    if (!st.helperOk) { showErr(helperMsg()); return; }
+    if (!allowRun() || !await ensureRunner()) return;
+    let runs;
+    try { runs = await DSAGenerator.runs(gen, sizes); } catch (e) { showErr('Input generator error: ' + e.message); return; }
     st.probe = [null, null];
     $('probeOut').classList.remove('hidden');
     btn.disabled = true;
@@ -575,7 +583,6 @@
         if (!sol.entry[lang]) { st.probe[i] = { points: [], stopped: `${sol.label}: no function found` }; drawProbe(); continue; }
         const src = code(sol);
         try {
-          const runs = sizes.map(n => ({ n, args: genFn(n) }));
           const res = await DSAHelper.probe({ lang, code: src, entry: sol.entry[lang], runs });
           st.probe[i] = res.compileError ? { points: [], stopped: `${sol.label}: ${res.compileError.message}` } : res;
         } catch (e) { st.probe[i] = { points: (st.probe[i] && st.probe[i].points) || [], stopped: `${sol.label}: ${e.message}` }; }
@@ -627,38 +634,97 @@
     }
   }
 
-  // ---------------- helper status ----------------
+  // Code that arrived in a share link runs natively on this machine in "My PC" mode, so ask first.
+  function allowRun() {
+    if (!st.fromLink || DSAHelper.mode !== 'local') return true;
+    if (!window.confirm('This code came from a share link. "My PC" runs it directly on your computer, with access to your files.\n\nRead the code first. Run it?')) return false;
+    st.fromLink = false; return true;
+  }
+  async function ensureRunner() {
+    if (!st.helperOk) { await checkHelper(); if (st.helperOk) await refreshEntry(); }
+    if (!st.helperOk) showErr(helperMsg());
+    return st.helperOk;
+  }
+
+  // ---------------- runner status ----------------
+  let checkSeq = 0;
   async function checkHelper() {
-    const chip = $('helperChip');
-    if (HOSTED) { chip.textContent = 'runner: connecting…'; chip.className = 'chip'; }
+    const chip = $('helperChip'), mine = ++checkSeq, mode = DSAHelper.mode;
+    st.helperOk = false; st.helperInfo = null;
+    chip.textContent = mode === 'online' ? 'server: waking up…' : mode === 'browser' ? 'loading Python…' : 'computer: connecting…'; chip.className = 'chip'; chip.title = '';
     try {
       const h = await DSAHelper.health();
+      if (mine !== checkSeq) return;                  // the user switched runners meanwhile
       st.helperOk = true; st.helperInfo = h;
       const ok = [h.cpp ? 'C++' : null, h.java ? 'Java' : null, h.py ? 'Python' : null].filter(Boolean).join(' + ');
-      chip.textContent = (h.hosted ? 'online runner: ' : 'helper: ') + (ok || 'connected, no compilers'); chip.className = 'chip ' + (ok ? 'ok' : 'bad');
-      chip.title = [h.cpp || 'C++ compiler not found', h.java || 'Java JDK not found'].join('\n');
+      chip.textContent = ok || 'no compilers found'; chip.className = 'chip ' + (ok ? 'ok' : 'bad');
+      chip.title = [h.cpp, h.java, h.py].filter(Boolean).join('\n');
     } catch (e) {
-      st.helperOk = false; st.helperInfo = null;
-      chip.textContent = e.auth ? 'helper: token needed' : HOSTED ? 'runner: unreachable' : 'helper: not running'; chip.className = 'chip bad';
-      chip.title = e.auth ? e.message : HOSTED ? e.message : 'Start it with: node helper/server.js';
+      if (mine !== checkSeq) return;
+      chip.textContent = e.auth ? 'token needed' : mode === 'online' ? 'server unreachable' : mode === 'browser' ? 'Python not loaded' : 'helper not running';
+      chip.className = 'chip bad'; chip.title = e.message;
     }
     renderLangs();
     renderHelperInfo();
   }
   function renderHelperInfo() {
-    const served = !!(window.DSA_HELPER && window.DSA_HELPER.token) || !!window.DSA_BRIDGE;
-    const h = st.helperInfo;
-    $('helperInfo').innerHTML = h
-      ? (h.hosted ? 'Using the online runner, nothing to install. ' : 'Connected to the helper on your computer. ') + `C++: ${esc(h.cpp || 'not found')}<br>Java: ${esc(h.java || 'not found')}` + (h.hosted ? '<br>To run on your own machine instead, start <code>node helper/server.js</code> and paste its token below.' : '')
-      : 'Not connected. Run <code>node helper/server.js</code> on this computer' + (served ? ' and open the page it prints.' : ', then paste its token below.');
-    $('tokenRow').classList.toggle('hidden', !!window.DSA_BRIDGE ? false : (window.DSA_HELPER && window.DSA_HELPER.token ? true : false));
+    const h = st.helperInfo, mode = DSAHelper.mode;
+    const about = {
+      online: 'Code is sent to the online server, so there is nothing to install. It has little CPU and sleeps when idle.',
+      local: 'Code runs on your computer: fastest, private, works offline. Start <code>node helper/server.js</code> and open the link it prints.',
+      browser: 'Python runs inside this tab: nothing to install and your code is not sent anywhere. The first load downloads a few MB. C++ and Java are not available here.'
+    }[mode];
+    $('helperInfo').innerHTML = about + (h ? `<br>${mode === 'browser' ? esc(h.py) : `C++: ${esc(h.cpp || 'not found')}<br>Java: ${esc(h.java || 'not found')}<br>Python: ${esc(h.py || 'not found')}`}` : '<br>Not connected.');
+    $('tokenRow').classList.toggle('hidden', mode !== 'local' || DSAHelper.served);
+  }
+  // the My PC / Server switch. "Browser" joins it only for Python, the one language it can run.
+  function renderRunSw() {
+    const box = $('runSw'), can = DSAHelper.modes();
+    box.innerHTML = '';
+    Object.keys(RUNNER_NAME).filter(m => can.includes(m) && (m !== 'browser' || st.lang === 'py' || DSAHelper.mode === 'browser')).forEach(m => {
+      const b = document.createElement('button'), on = DSAHelper.mode === m;
+      b.type = 'button'; b.textContent = RUNNER_NAME[m]; b.title = RUNNER_TIP[m]; b.className = on ? 'on' : '';
+      b.setAttribute('aria-pressed', on);
+      b.onclick = () => { if (DSAHelper.mode !== m) useRunner(m); };
+      box.append(b);
+    });
+  }
+  async function useRunner(mode) {
+    DSAHelper.setMode(mode);
+    await DSAStore.setSettings({ runner: DSAHelper.mode });
+    renderRunSw();
+    leaveView(true); st.probe = [null, null]; $('probeOut').classList.add('hidden'); showErr(null);
+    if (DSAHelper.mode === 'browser' && st.lang !== 'py') await setLang('py');
+    renderLangs();
+    await checkHelper(); await refreshEntry();
   }
   $('tokenSave').onclick = async () => {
     const cfg = { token: $('tokenIn').value.trim(), url: $('urlIn').value.trim().replace(/\/$/, '') };
     DSAHelper.configure(cfg);
     await DSAStore.setSettings({ helper: cfg });
-    await checkHelper(); refreshEntry();
+    await checkHelper(); await refreshEntry();
   };
+  // "#connect=PORT.TOKEN" is the link the helper prints. Only this computer can be named, and it is saved only if it answers.
+  async function connectFromHash() {
+    const m = location.hash.match(/^#connect=(\d{2,5})\.([a-f0-9]{48})$/);
+    if (!m) return false;
+    history.replaceState(null, '', location.pathname + location.search);       // keep the token out of the address bar
+    const before = { mode: DSAHelper.mode, url: DSAHelper.local.url, token: DSAHelper.local.token };
+    const cfg = { url: 'http://127.0.0.1:' + m[1], token: m[2] };
+    DSAHelper.configure(cfg); DSAHelper.setMode('local');
+    await checkHelper();
+    if (st.helperOk) {
+      await DSAStore.setSettings({ helper: cfg, runner: 'local' });
+      $('tokenIn').value = cfg.token; $('urlIn').value = cfg.url;
+      toast('Connected to your computer. Code now runs on it.');
+    } else {
+      DSAHelper.configure(before); DSAHelper.setMode(before.mode);
+      toast('Could not reach the helper. Keep it running, allow "local network" access if the browser asks, then open the link again.');
+      await checkHelper();
+    }
+    renderRunSw();
+    return true;
+  }
 
   // ---------------- drawer: saved workspaces + storage ----------------
   const drawer = $('drawer');
@@ -691,6 +757,7 @@
     $('saveName').value = ''; renderSaved();
   };
   async function loadSaved(e) {
+    probEx = []; if (window.DSAQuest) window.DSAQuest.leaveLevel();
     stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = e.entry || null;
     st.sols = [blankSol(e.sols[0].label, e.sols[0].codes), e.sols[1] ? blankSol(e.sols[1].label, e.sols[1].codes) : null];
     st.sols.forEach((s, i) => { if (s) s.entry = e.sols[i].entry || {}; });
@@ -724,7 +791,8 @@
     if (!w || !Array.isArray(w.sols) || !w.sols.length || w.sols.length > 2) throw new Error('not a share link');
     const sols = w.sols.map(s => ({ label: str(s && s.label, 'Solution').slice(0, 60), codes: { cpp: str(s.codes && s.codes.cpp), java: str(s.codes && s.codes.java), py: str(s.codes && s.codes.py) },
       entry: Object.fromEntries(['cpp', 'java', 'py'].map(l => [l, str(s.entry && s.entry[l])]).filter(([, v]) => v)) }));
-    return { lang: LANG_NAME[w.lang] ? w.lang : 'cpp', entry: str(w.entry) || null, args: str(w.args), expected: str(w.expected), gen: str(w.gen), sizes: str(w.sizes), sols };
+    const url = /^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/$/.test(w.url) ? w.url : '';
+    return { url, lang: LANG_NAME[w.lang] ? w.lang : 'cpp', entry: str(w.entry) || null, args: str(w.args), expected: str(w.expected), gen: str(w.gen), sizes: str(w.sizes), sols };
   }
   let toastTimer;
   function toast(msg, linkToCopy) {
@@ -752,22 +820,48 @@
     const m = location.hash.match(/^#([sp][A-Za-z0-9_-]+)$/);
     if (!m) return false;
     try {
-      await loadSaved(await unpackWorkspace(m[1]));
+      const w = await unpackWorkspace(m[1]);
+      await loadSaved(w);
+      st.fromLink = true;
+      if (w.url) { $('probUrl').value = w.url; await fetchProblem(null, true); }
       history.replaceState(null, '', location.pathname + location.search);        // edits after this point are yours, not the link's
       toast('Loaded the solution from a share link. Press Visualize to run it.');
       return true;
     } catch (e) { toast('That share link could not be read.'); return false; }
   }
 
+  // ---------------- what the game and replay modules use ----------------
+  // the arguments for one typed test, ready to send to a runner
+  function argsFor(text, entry, lang) {
+    const fn = ((cur().meta[lang] || {}).functions || []).find(f => f.name === entry);
+    if (fn && fn.program) return [text.replace(/\r/g, '')];
+    const pa = parseArgs(text);
+    return (pa.stdin ? orderByParams(pa.lits, fn) : pa.lits).map(lit);
+  }
+  function matches(result, want) {
+    const flat = x => (typeof x === 'string' ? x : JSON.stringify(x) || '').replace(/[\[\]",]/g, ' ').trim().split(/\s+/).filter(Boolean).join(' ');
+    let exp; try { exp = lit(want); } catch (e) { exp = want; }
+    const got = deser(result);
+    return JSON.stringify(got) === JSON.stringify(exp) || flat(got) === flat(want);
+  }
+  window.DSAApp = { st, go, stop, toast, allowRun, ensureRunner, refreshEntry, deser, argsFor, matches, loadWorkspace: loadSaved, examples: () => probEx };
+
   // ---------------- boot ----------------
   (async function boot() {
     DSAViz.init({ collections: $('collections'), scalars: $('scalars'), stack: $('stack'), explain: $('explain') });
-    try { const s = await DSAStore.settings(); if (s.helper && s.helper.token) DSAHelper.configure(s.helper); if (s.helper) { $('tokenIn').value = s.helper.token || ''; $('urlIn').value = s.helper.url || 'http://127.0.0.1:7878'; } } catch (e) { /* no saved settings */ }
+    try {
+      const s = await DSAStore.settings();
+      if (s.helper) DSAHelper.configure(s.helper);
+      // before "Run on" existed, a saved token meant "use my computer"
+      DSAHelper.setMode(s.runner || (s.helper && s.helper.token ? 'local' : DSAHelper.mode));
+    } catch (e) { /* no saved settings */ }
+    $('tokenIn').value = DSAHelper.local.token; $('urlIn').value = DSAHelper.local.url;
+    if (DSAHelper.mode === 'browser') st.lang = 'py';
     renderLangs();
-    await checkHelper();
+    if (!await connectFromHash()) await checkHelper();
     await loadExample(0);
     await loadFromHash();
-    window.addEventListener('hashchange', loadFromHash);        // pasting another share link into this tab
+    window.addEventListener('hashchange', async () => { if (!await connectFromHash()) await loadFromHash(); else await refreshEntry(); });        // pasting another share link into this tab
     window.__dsa = st;      // handy for debugging in the console
   })();
 })();
