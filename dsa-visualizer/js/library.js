@@ -43,6 +43,18 @@
     expected: str(s.expected), accepted: s.accepted === true, passed: num(s.passed), total: num(s.total), steps: Number.isFinite(s.steps) ? s.steps : null,
     createdAt: num(s.createdAt), updatedAt: num(s.updatedAt) });
 
+  // your own marks on problems (bookmark, solved, note, sheets), keyed by the problem's link
+  const MARK_URL = /^https:\/\/(leetcode\.com|www\.geeksforgeeks\.org|takeuforward\.org|www\.naukri\.com)\/\S{1,300}$/;
+  const cleanMarks = o => Object.fromEntries(Object.entries(obj(o)).filter(([k]) => MARK_URL.test(k)).slice(0, 5000).map(([k, v]) => [k, {
+    site: str(obj(v).site, 20), n: num(obj(v).n), title: str(obj(v).title, 200), d: Math.min(3, num(obj(v).d)), star: obj(v).star === true, done: obj(v).done === true,
+    note: str(obj(v).note, 4000), sheets: (Array.isArray(obj(v).sheets) ? obj(v).sheets : []).filter(x => typeof x === 'string' && x).map(x => x.slice(0, 40)).slice(0, 20), at: num(obj(v).at) }]));
+  // per problem the later edit wins, so taking a bookmark off syncs too
+  function mergeMarks(mine = {}, theirs = {}) {
+    const out = Object.assign({}, mine);
+    for (const [k, v] of Object.entries(theirs)) if (!out[k] || v.at > out[k].at) out[k] = v;
+    return out;
+  }
+
   function parse(text) {
     let b; try { b = JSON.parse(text); } catch (e) { throw new Error('This is not a backup file.'); }
     if (!b || b.format !== FORMAT) throw new Error('This is not a DSA Quest backup file.');
@@ -64,6 +76,7 @@
         code: Object.fromEntries(Object.entries(obj(g.code)).filter(([k]) => key(k)).map(([k, v]) => [k, Object.fromEntries(LANGS.map(l => [l, str(obj(v)[l])]).filter(x => x[1]))]))
       },
       deleted: cleanDeleted(b.deleted),
+      marks: cleanMarks(b.marks),
       saved: list(b.saved).map(cleanSaved).filter(e => e.id && e.sols.length),
       questions: list(b.questions).map(cleanQuestion).filter(q => q.id),
       solutions: list(b.solutions).map(cleanSolution).filter(s => s.id && s.questionId && s.code)
@@ -71,7 +84,7 @@
   }
 
   const build = (data, now = new Date()) => ({ format: FORMAT, version: VERSION, exportedAt: now.toISOString(),
-    game: data.game || {}, deleted: data.deleted || {}, saved: data.saved || [], questions: data.questions || [], solutions: data.solutions || [] });
+    game: data.game || {}, deleted: data.deleted || {}, marks: data.marks || {}, saved: data.saved || [], questions: data.questions || [], solutions: data.solutions || [] });
 
   // newest copy of each id wins; nothing that is only on one side is dropped
   function mergeById(mine, theirs, time) {
@@ -119,7 +132,7 @@
     if (sync) saved = saved.filter(e => !(deleted[e.id] >= e.ts));
     else for (const e of theirs.saved) if (deleted[e.id]) { delete deleted[e.id]; saved = saved.map(x => x.id === e.id ? Object.assign({}, x, { ts: now }) : x); }
     const solutions = mergeById(mine.solutions, theirs.solutions.concat(spare.filter(s => !theirs.solutions.some(t => t.id === s.id))), 'updatedAt');
-    return { game, deleted, saved, questions: mergeById(mine.questions, theirs.questions.concat(questions), 'updatedAt'), solutions };
+    return { game, deleted, marks: mergeMarks(mine.marks, theirs.marks), saved, questions: mergeById(mine.questions, theirs.questions.concat(questions), 'updatedAt'), solutions };
   }
 
   // the same data always gives the same text, whatever order it arrived in: used to skip needless uploads
@@ -153,7 +166,7 @@
   // the helper token, runner choice and sync key stay out: a backup file may be shared
   async function everything() {
     const set = await Store.settings();
-    return { game: set.game, deleted: set.deleted, saved: await Store.list(), questions: await DB.all('questions'), solutions: await DB.all('solutions') };
+    return { game: set.game, deleted: set.deleted, marks: set.marks, saved: await Store.list(), questions: await DB.all('questions'), solutions: await DB.all('solutions') };
   }
   api.export = async () => JSON.stringify(build(await everything()), null, 1);
   // compared in the same cleaned form the other side is read in, or every sync would look like a change
@@ -165,7 +178,7 @@
     await DB.putMany('questions', out.questions);
     await DB.putMany('solutions', out.solutions);
     await Store.set('dsa.saved', out.saved);
-    await Store.setSettings({ game: out.game, deleted: out.deleted });
+    await Store.setSettings({ game: out.game, deleted: out.deleted, marks: out.marks });
     return { solutions: out.solutions.length - mine.solutions.length, saved: out.saved.length - mine.saved.length, print: fingerprint(incoming) };
   };
   root.DSALibrary = api;

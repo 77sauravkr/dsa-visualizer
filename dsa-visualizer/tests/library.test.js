@@ -60,3 +60,14 @@ test('SQL import into a real database: quotes survive, re-running does not dupli
   const out = execFileSync('sqlite3', [':memory:'], { input: sql + sql + "SELECT count(*) FROM solutions; SELECT code FROM solutions; SELECT title FROM questions;\n" }).toString();
   assert.equal(out, `1\n${nasty}\nRavi's coins\n`);
 });
+
+test('marks survive backup and sync: the later edit wins and foreign links are dropped', () => {
+  const Lib = require('../js/library.js'), url = 'https://leetcode.com/problems/two-sum/';
+  const mark = (at, extra) => Object.assign({ site: 'leetcode', n: 1, title: 'Two Sum', d: 1, star: false, done: false, note: '', sheets: [], at }, extra);
+  const parsed = Lib.parse(JSON.stringify(Lib.build({ marks: { [url]: mark(5, { star: true, sheets: ['week 1'] }), 'javascript:alert(1)': mark(9) } })));
+  assert.deepEqual(Object.keys(parsed.marks), [url]);
+  const mine = { game: {}, saved: [], questions: [], solutions: [], deleted: {}, marks: { [url]: mark(8) } };
+  assert.equal(Lib.merge(mine, parsed).marks[url].star, false);        // mine is newer: the bookmark stays off
+  mine.marks[url] = mark(2);
+  assert.equal(Lib.merge(mine, parsed).marks[url].star, true);
+});

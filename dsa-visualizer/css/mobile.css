@@ -11,7 +11,11 @@
   .bar .brand span { display: none; }
   .bar .spacer { flex: 1; }
   .hud { gap: 6px; }
-  .hud-bar, .hud-xp { display: none; }
+  .hud-bar, .hud-xp, .hud-rank { display: none; }
+  /* two header rows on every screen: the link bar where you read problems, the runner switch where you write code */
+  .bar #settingsBtn { font-size: 0; }
+  .bar #settingsBtn::after { content: '⚙'; font-size: 15px; }
+  body:not([data-view=code]) .bar .runsw, body:not([data-view=code]) .bar .chip { display: none; }
   .bar .icon-btn, .bar #settingsBtn { padding: 6px 9px; }
   .bar .runsw, .bar .chip, .bar .linkbar { order: 2; }
   .bar .chip { flex: 1; max-width: none; min-width: 0; }

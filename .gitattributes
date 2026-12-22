@@ -1,0 +1,2 @@
+# generated lists: keep them out of the language statistics and diffs
+dsa-visualizer/catalog/*.json linguist-generated=true

@@ -97,7 +97,7 @@
     $('report').innerHTML = !rep.weak ? '<p class="hint">Solve a few levels. Wrong submits and hints will show which topic needs practice.</p>'
       : `<p>Practise <b>${esc(rep.weak.name)}</b>: ${rep.weak.misses} wrong submit${rep.weak.misses === 1 ? '' : 's'}, ${rep.weak.hints} hint${rep.weak.hints === 1 ? '' : 's'}.` +
         (rep.next ? ` <button class="linklike" data-level="${rep.next.id}">${esc(rep.next.title)}</button>` : '') + '</p>' +
-        rep.rows.filter(r => r.solved || r.misses || r.hints).map(r => `<div class="rep"><span>${esc(r.name)}</span><span class="bar"><i style="width:${r.solved / r.total * 100}%"></i></span><small>${r.solved}/${r.total} · ${r.misses} ✗ · ${r.hints} hint</small></div>`).join('');
+        rep.rows.filter(r => r.solved || r.misses || r.hints).map(r => `<div class="rep"><span>${esc(r.name)}</span><span class="meter"><i style="width:${r.solved / r.total * 100}%"></i></span><small>${r.solved}/${r.total} · ${r.misses} ✗ · ${r.hints} hint</small></div>`).join('');
 
     // the last 12 weeks, one square a day, oldest first, ending on today
     const start = G.addDays(today, -(7 * 11 + new Date().getDay()));

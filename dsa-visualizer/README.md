@@ -77,6 +77,8 @@ A push notification at about 7 pm India time (`vercel.json` cron) on days you ha
 ## Problem browser
 **Problems** (or **Ctrl/Cmd+K**) lists LeetCode, GFG, TUF and Coding Ninjas separately, searchable by number or name. Only names, numbers, difficulty and links are stored, never statements. Choosing a LeetCode, GFG or Coding Ninjas problem loads it through the existing link fetcher; TUF and premium problems open on their own site. Refresh the lists with `node tools/build-catalog.js` (or name the sites, e.g. `gfg`).
 
+Filter by level, topic or company. The ☆ on a row holds a bookmark, a solved tick, notes and your own sheets; these are part of backup and sync.
+
 ## On a phone
 Open the site and install it: Android (Chrome) **Settings → Install app**; iPhone (Safari) **Share → Add to Home Screen**. It opens full screen with four tabs (Quest, Code, Tests, Run) and a row of code symbols above the keyboard. Phones use the online server, or Python in the browser (which also works offline after the first load).
 

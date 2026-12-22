@@ -7,6 +7,9 @@ test('search by number and by words', () => {
   assert.deepEqual(search(rows, '#15').map(r => r[0]), [15]);
   assert.deepEqual(search(rows, 'sum two').map(r => r[0]), [1, 167]);
   assert.deepEqual(search(rows, 'two', 2).map(r => r[0]), [167]);
+  const tagged = [[1, 'A', 'a', 1, 0, [0], [1]], [2, 'B', 'b', 1, 0, [1], []]];
+  assert.deepEqual(search(tagged, '', 0, 0).map(r => r[0]), [1]);
+  assert.deepEqual(search(tagged, '', 0, -1, 1).map(r => r[0]), [1]);
 });
 
 test('every list file is well formed and holds no statements', () => {
@@ -15,6 +18,6 @@ test('every list file is well formed and holds no statements', () => {
     if (!fs.existsSync(file)) continue;
     const { rows } = JSON.parse(fs.readFileSync(file, 'utf8'));
     assert.ok(rows.length > 100, site);
-    for (const r of rows) assert.ok(r.length === 5 && Number.isInteger(r[0]) && typeof r[1] === 'string' && r[1].length < 200 && /^[\w\-.%()',]+$/.test(r[2]), `${site} ${r}`);
+    for (const r of rows) assert.ok(r.length === 7 && Number.isInteger(r[0]) && typeof r[1] === 'string' && r[1].length < 200 && /^[\w\-.%()',]+$/.test(r[2]), `${site} ${r}`);
   }
 });
