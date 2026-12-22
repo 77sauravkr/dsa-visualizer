@@ -208,6 +208,17 @@
     <div class="cat-list" id="catList"></div>
   </div>
 </div>
+<div class="gate hidden" id="gate">
+  <form class="gate-card" id="gateForm" aria-label="Sign in">
+    <h2>DSA <b>Quest</b></h2>
+    <p class="hint">Sign in to see your progress, or make your own login.</p>
+    <label>Username <input id="gateName" autocomplete="username" spellcheck="false"></label>
+    <label>Password <input id="gatePass" type="password" autocomplete="current-password"></label>
+    <button type="submit" class="primary">Log in</button>
+    <button type="button" id="gateNew">Create a new login</button>
+    <p class="hint" id="gateMsg" role="status"></p>
+  </form>
+</div>
 <div class="backdrop hidden" id="backdrop"></div>
 <aside class="drawer hidden" id="drawer" aria-label="Saved solutions and settings">
   <div class="drawer-h"><h2>Saved &amp; settings</h2><button id="drawerClose" class="icon-btn" aria-label="Close">✕</button></div>
@@ -233,6 +244,22 @@
     <p class="hint">One notification in the evening (about 7 pm India time) if you have not solved a level that day. The server keeps only this device's push address, time zone and last solved date.</p>
     <div class="row"><button id="remindBtn" class="primary">Turn on reminder</button></div>
     <p class="hint" id="remindText" role="status"></p>
+  </section>
+  <section id="accountBox" class="hidden">
+    <h3>Login</h3>
+    <div id="accountOut">
+      <p class="hint">For a shared phone or laptop: each user gets separate progress. The first login keeps what is already saved here.</p>
+      <form id="accountForm">
+        <label>Username <input id="accountName" autocomplete="username" spellcheck="false"></label>
+        <label>Password <input id="accountPass" type="password" autocomplete="new-password"></label>
+        <button type="submit" class="primary">Create login</button>
+      </form>
+      <p class="hint" id="accountMsg" role="status"></p>
+    </div>
+    <div id="accountIn" class="hidden">
+      <p class="hint">Signed in as <b id="accountWho"></b>. Log out before someone else uses this device; they can then make their own login.</p>
+      <button id="accountLogout">Log out</button>
+    </div>
   </section>
   <section id="syncBox">
     <h3>Cloud sync</h3>
@@ -274,6 +301,7 @@
 <script src="js/generator.js"></script>
 <script src="js/pyrunner.js"></script>
 <script src="js/helper.js"></script>
+<script src="js/account.js"></script>
 <script src="js/storage.js"></script>
 <script src="js/db.js"></script>
 <script src="js/library.js"></script>
