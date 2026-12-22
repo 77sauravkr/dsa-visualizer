@@ -74,6 +74,9 @@ Server setup, once: in the Vercel project open **Storage → Create Database →
 ## Daily reminder (optional)
 A push notification at about 7 pm India time (`vercel.json` cron) on days you have not solved a level. Needs the database above, plus three environment variables in Vercel: run `node tools/make-vapid.js` and add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`, then redeploy. **Settings → Turn on reminder** appears once they are set. On iPhone, install the app to the home screen first.
 
+## Problem browser
+**Problems** (or **Ctrl/Cmd+K**) lists LeetCode, GFG, TUF and Coding Ninjas separately, searchable by number or name. Only names, numbers, difficulty and links are stored, never statements. Choosing a LeetCode, GFG or Coding Ninjas problem loads it through the existing link fetcher; TUF and premium problems open on their own site. Refresh the lists with `node tools/build-catalog.js` (or name the sites, e.g. `gfg`).
+
 ## On a phone
 Open the site and install it: Android (Chrome) **Settings → Install app**; iPhone (Safari) **Share → Add to Home Screen**. It opens full screen with four tabs (Quest, Code, Tests, Run) and a row of code symbols above the keyboard. Phones use the online server, or Python in the browser (which also works offline after the first load).
 
@@ -89,7 +92,7 @@ Open the site and install it: Android (Chrome) **Settings → Install app**; iPh
 
 ## Tests
 ```bash
-node --test tests/levels.test.js tests/runner.test.js tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js tests/library.test.js tests/sync.test.js tests/remind.test.js   # unit + 6 examples x 3 languages
+node --test tests/levels.test.js tests/runner.test.js tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js tests/library.test.js tests/sync.test.js tests/remind.test.js tests/catalog.test.js   # unit + 6 examples x 3 languages
 node tests/sheet/run.js                                                           # the Striver-sheet corpus
 node tests/sheet/run.js batch7 --no-probe                                          # one batch, no complexity probes
 ```

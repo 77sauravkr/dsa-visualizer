@@ -6,7 +6,7 @@ const memory = require('./memory-store.js');
 const remind = require('../dsa-visualizer/api/remind.js').createHandler(() => pushes, process.env);
 const rows = new Map(), pushes = { put: async r => !!rows.set(r.endpoint, r), remove: async e => { rows.delete(e); }, all: async () => [...rows.values()] };
 const ROOT = path.join(__dirname, '../dsa-visualizer'), db = memory(), sync = createHandler(() => db);
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/api/sync' || url.pathname === '/api/remind') {

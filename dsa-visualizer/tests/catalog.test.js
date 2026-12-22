@@ -1,0 +1,20 @@
+const test = require('node:test'), assert = require('node:assert'), fs = require('fs'), path = require('path');
+const { search, SITES } = require('../js/catalog.js');
+
+test('search by number and by words', () => {
+  const rows = [[1, 'Two Sum', 'two-sum', 1, 0], [15, '3Sum', '3sum', 2, 0], [167, 'Two Sum II', 'two-sum-ii', 2, 0]];
+  assert.deepEqual(search(rows, '1').map(r => r[0]), [1, 15, 167]);
+  assert.deepEqual(search(rows, '#15').map(r => r[0]), [15]);
+  assert.deepEqual(search(rows, 'sum two').map(r => r[0]), [1, 167]);
+  assert.deepEqual(search(rows, 'two', 2).map(r => r[0]), [167]);
+});
+
+test('every list file is well formed and holds no statements', () => {
+  for (const site of Object.keys(SITES)) {
+    const file = path.join(__dirname, `../catalog/${site}.json`);
+    if (!fs.existsSync(file)) continue;
+    const { rows } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.ok(rows.length > 100, site);
+    for (const r of rows) assert.ok(r.length === 5 && Number.isInteger(r[0]) && typeof r[1] === 'string' && r[1].length < 200 && /^[\w\-.%()',]+$/.test(r[2]), `${site} ${r}`);
+  }
+});

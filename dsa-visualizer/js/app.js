@@ -518,6 +518,14 @@
     if (t === c.M - 1 && st.playing) stop();
   }
 
+  // steps per second for each notch of the slider: finer at the slow end, where you read along
+  const SPEEDS = [.2, .25, .33, .5, 1, 1.5, 2, 3, 4, 6, 8, 12, 16, 22, 30];
+  const speed = () => SPEEDS[+$('speed').value] || 2;
+  $('speed').addEventListener('input', () => {
+    const v = speed();
+    $('speedText').textContent = v < 1 ? `1 step / ${Math.round(1 / v)} s` : `${v} step${v === 1 ? '' : 's'}/s`;
+    if (st.playing) { stop(); play(); }                    // do not sit out the old, longer wait
+  });
   function play() {
     if (!st.steps.length) return;
     if (st.idx >= st.steps.length - 1) go(0);
@@ -527,9 +535,9 @@
       if (st.idx >= st.steps.length - 1) { stop(); return; }
       go(st.idx + 1);
       if (window.DSAReplay && window.DSAReplay.isBreak(st.steps[st.idx])) { stop(); return; }
-      st.timer = setTimeout(tick, 1000 / (+$('speed').value));
+      st.timer = setTimeout(tick, 1000 / speed());
     };
-    st.timer = setTimeout(tick, 1000 / (+$('speed').value));
+    st.timer = setTimeout(tick, 1000 / speed());
   }
   function stop() { st.playing = false; clearTimeout(st.timer); $('bPlay').textContent = '▶'; }
   $('bPlay').onclick = () => st.playing ? stop() : play();

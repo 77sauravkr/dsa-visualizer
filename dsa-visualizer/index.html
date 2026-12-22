@@ -22,6 +22,7 @@
 <body>
 <header class="bar">
   <div class="brand"><img src="icon.svg" alt="" width="22" height="22"><span>DSA <b>Quest</b></span></div>
+  <button id="catalogBtn" title="Browse problems (Ctrl/Cmd+K)">Problems</button>
   <form class="linkbar" id="probForm">
     <input id="probUrl" type="url" placeholder="Paste a LeetCode / GFG / Coding Ninjas link" spellcheck="false" autocomplete="off" aria-label="Problem link">
     <button id="probFetch" type="submit">Fetch</button>
@@ -151,7 +152,7 @@
       <button id="bNext" title="Forward (→)" aria-label="Next step">▶▶</button>
       <button id="bLast" title="Last step (End)" aria-label="Last step">⏭</button>
       <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Step">
-      <label class="speed">Slow<input type="range" id="speed" min="1" max="30" value="4" aria-label="Speed">Fast</label>
+      <label class="speed">Slow<input type="range" id="speed" min="0" max="14" value="6" aria-label="Speed">Fast<output id="speedText" for="speed">2 steps/s</output></label>
     </div>
     <div class="logs hidden" id="logs"></div>
   
@@ -188,6 +189,18 @@
 </nav>
 
 <div class="toast hidden" id="toast" role="status"></div>
+<div class="catalog hidden" id="catalog">
+  <div class="cat-card" role="dialog" aria-label="Problems">
+    <div class="cat-h">
+      <div class="cat-tabs"><button data-site="leetcode">LeetCode</button><button data-site="gfg">GFG</button><button data-site="tuf">TUF</button><button data-site="ninjas">Coding Ninjas</button></div>
+      <button id="catClose" class="icon-btn" aria-label="Close">✕</button>
+    </div>
+    <div class="cat-bar"><input id="catFind" type="search" placeholder="Search by number or name" aria-label="Search problems" autocomplete="off" spellcheck="false">
+      <select id="catDiff" aria-label="Difficulty"><option value="0">All levels</option><option value="1">Easy</option><option value="2">Medium</option><option value="3">Hard</option></select></div>
+    <div class="cat-meta"><span id="catCount" class="hint"></span><a id="catHome" target="_blank" rel="noopener"></a></div>
+    <div class="cat-list" id="catList"></div>
+  </div>
+</div>
 <div class="backdrop hidden" id="backdrop"></div>
 <aside class="drawer hidden" id="drawer" aria-label="Saved solutions and settings">
   <div class="drawer-h"><h2>Saved &amp; settings</h2><button id="drawerClose" class="icon-btn" aria-label="Close">✕</button></div>
@@ -265,5 +278,6 @@
 <script src="js/mobile.js"></script>
 <script src="js/sync.js"></script>
 <script src="js/remind.js"></script>
+<script src="js/catalog.js"></script>
 </body>
 </html>
