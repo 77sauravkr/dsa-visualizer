@@ -158,7 +158,7 @@
       (mode === 'contest' ? '<p class="hintbox">Contest problem: no hints. Submit when ready.</p>' : mode === 'revise' ? '<p class="hintbox">Revision: solve it again from memory.</p>' : '') +
       `<ul>${mark(d, 'Pass every test')}${mark(d && d.fast, `Beat the step budget: ${l.budget.toLocaleString()} steps on the large input`)}${mark(d && d.pure, 'Solve it without the hint')}</ul>` +
       (mode === 'contest' ? '' : hints(l, d) + quiz(l)) +
-      (mode !== 'contest' && window.DSARaceData.byId(l.id) ? `<p><button data-race="${l.id}">⚖️ ${d ? 'Is this the best way? Compare' : 'Compare approaches (shows solutions)'}</button></p>` : '');
+      (mode !== 'contest' && window.DSARaceData.byId(l.id) ? `<p><button data-race="${l.id}">⚖️ ${d ? 'Is this the best way? Compare' : 'Compare data structures (shows solutions)'}</button></p>` : '');
     const h = $('hintBtn'); if (h) h.onclick = () => {
       if (state.hinted[l.id]) state.more[l.id] = Math.max(1, state.more[l.id] || 1) + 1; else state.hinted[l.id] = true;
       persist(); render();

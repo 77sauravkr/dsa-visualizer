@@ -17,6 +17,7 @@
       card.querySelector('.race-note').textContent = done ? `Done: ${JSON.stringify(run.answer)}${res.wrong[i] ? ' ✗ wrong answer' : ' ✓'}` : f ? f.note : 'Ready';
       card.classList.toggle('done', done && !res.wrong[i]);
       card.classList.toggle('wrong', done && res.wrong[i]);
+      card.classList.toggle('atbad', !!(f && f.bad));
       card.querySelector('.race-rows').innerHTML = f ? f.rows.map(r => `<div class="race-row"><span>${esc(r.label)}</span><div>${r.cells.map(c => `<i class="${c.c}">${esc(c.v)}</i>`).join('') || '<em>empty</em>'}</div></div>`).join('') : '';
     });
     $('raceScrub').value = at;
@@ -42,12 +43,20 @@
       `<p>${num(win)} steps at size ${big.n.toLocaleString()}, using ${win.mem.toLocaleString()} extra cells of memory.</p><ul>${others}</ul><p><b>When would you pick something else?</b> ${esc(race.when)}</p>`;
   }
 
+  // for an approach that fails: why, and a jump to the step where the mistake happens
+  function whyBox(i) {
+    if (!res.wrong[i]) return '';
+    const k = res.demo[i].frames.findIndex(x => x.bad);
+    return `<div class="race-why"><b>✗ Fails here.</b> ${esc(race.lanes[i].why || 'It gives a different answer from the others.')}` +
+      (k < 0 ? '' : `<br><button data-bad="${k + 1}">Show where (step ${k + 1})</button>`) + '</div>';
+  }
+
   function render() {
     stop(); at = 0; max = Math.max(...res.demo.map(r => r.frames.length));
     const top = i => Math.max(...res.table.map(t => t.cells[i].ops));
     const all = Math.max(...race.lanes.map((_, i) => top(i)));
     $('raceInput').textContent = 'Same input for all: ' + race.input(res.data);
-    $('raceLanes').innerHTML = race.lanes.map(l => `<article class="race-lane"><h4>${esc(l.name)}</h4><small>${esc(l.uses)}</small><b class="race-n"></b><p class="race-note" role="status"></p><div class="race-rows"></div>${l.py ? `<details><summary>Code</summary><pre>${esc(l.py)}</pre></details>` : ''}</article>`).join('');
+    $('raceLanes').innerHTML = race.lanes.map((l, i) => `<article class="race-lane"><h4>${esc(l.name)}</h4><small>${esc(l.uses)}</small><b class="race-n"></b><p class="race-note" role="status"></p>${whyBox(i)}<div class="race-rows"></div>${l.py ? `<details><summary>Code</summary><pre>${esc(l.py)}</pre></details>` : ''}</article>`).join('');
     $('raceScrub').max = max;
     $('raceTable').innerHTML = `<tr><th>Input size</th>${race.lanes.map(l => `<th>${esc(l.name)}</th>`).join('')}</tr>` +
       res.table.map(t => `<tr><td>${t.n.toLocaleString()}</td>${t.cells.map((c, i) => `<td class="${res.wrong[i] ? 'off' : ''}"><span>${num(c)}</span><u style="width:${Math.max(2, Math.sqrt(c.ops / all) * 100)}%"></u></td>`).join('')}</tr>`).join('');
@@ -84,7 +93,8 @@
     if (open_) return open(open_.dataset.race);
     if (e.target === $('race')) return close();
     const b = e.target.closest('#race button'); if (!b) return;
-    if (b.dataset.racelevel) { close(); $('city').classList.add('hidden'); window.DSAQuest.openLevel(b.dataset.racelevel, 'city'); }
+    if (b.dataset.bad) { stop(); at = +b.dataset.bad; draw(); }
+    else if (b.dataset.racelevel) { close(); $('city').classList.add('hidden'); window.DSAQuest.openLevel(b.dataset.racelevel, 'city'); }
     else if (b.dataset.mine != null) {
       const l = race.lanes[+b.dataset.mine];
       close(); $('city').classList.add('hidden');

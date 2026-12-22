@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/ide.css">
 <link rel="stylesheet" href="css/mobile.css">
+<link rel="stylesheet" href="css/apple.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#1a1a1a">
@@ -145,6 +146,7 @@
       </div>
     <div class="guess hidden" id="guess"></div>
       </div>
+      <div class="coach hidden" id="coach" role="status"></div>
       <div class="banner hidden" id="banner"></div>
     <div class="controls">
       <button id="bFirst" title="First step (Home)" aria-label="First step">⏮</button>
@@ -183,10 +185,10 @@
   </section>
 </main>
 <nav class="tabbar" aria-label="Screens">
-  <button type="button" data-view="side"><i>★</i>Quest</button>
-  <button type="button" data-view="code"><i>{ }</i>Code</button>
-  <button type="button" data-view="tests"><i>✓</i>Tests</button>
-  <button type="button" data-view="stage"><i>▶</i>Run</button>
+  <button type="button" data-view="side"><svg class="i-tab" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>Quest</button>
+  <button type="button" data-view="code"><svg class="i-tab" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7L3.5 12l5 5M15.5 7l5 5-5 5"/></svg>Code</button>
+  <button type="button" data-view="tests"><svg class="i-tab" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 100-18 9 9 0 000 18zM8 12.5l2.7 2.7L16 9.5"/></svg>Tests</button>
+  <button type="button" data-view="stage"><svg class="i-tab" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5l11 6.5-11 6.5z"/></svg>Run</button>
 </nav>
 
 <div class="toast hidden" id="toast" role="status"></div>
@@ -309,7 +311,9 @@
 <script src="js/remind.js"></script>
 <script src="js/catalog.js"></script>
 <script src="js/race-data.js"></script>
+<script src="js/race-more.js"></script>
 <script src="js/race.js"></script>
+<script src="js/coach.js"></script>
 <script src="js/city-games.js"></script>
 <script src="js/city.js"></script>
 </body>

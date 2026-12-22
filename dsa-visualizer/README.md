@@ -127,3 +127,11 @@ recursion/backtracking, stacks and sliding window, greedy, bits and math, DP, gr
   Java parameter types to primitives, `String`, arrays, `List`, `Set`, `ListNode`, `TreeNode`.
 
 See `PLAN.md` for the design.
+
+## When your code fails
+
+After a dry run that crashes, loops forever or returns the wrong answer, a panel says what went wrong, what to check, and jumps to the step. It is rule based (no AI, nothing sent anywhere) and needs an expected output to judge a wrong answer.
+
+## Compare data structures
+
+Every level has a side-by-side comparison of approaches on the same input, including ones that give a wrong answer, with the step where the mistake happens.

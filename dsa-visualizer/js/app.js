@@ -257,6 +257,7 @@
   }
   function leaveView(reset) {
     stop();
+    if (window.DSACoach) window.DSACoach.hide();
     if (st.cmp) { st.cmp = null; document.body.classList.remove('comparing'); $('cmp').classList.add('hidden'); $('cmp').innerHTML = ''; reset = true; }
     st.mode = 'edit';
     $('editorBox').classList.remove('hidden'); $('codeView').classList.add('hidden');
@@ -371,6 +372,7 @@
     let last = null;                       // steps without their own snapshot reuse the previous one
     st.steps = r.steps.map(s => { if (s.vars) last = s.vars; else s.vars = last || {}; return s; });
     st.lines = run.code.split('\n');
+    if (window.DSACoach) window.DSACoach.hide();
     enterView();
     buildCodeView(run);
     DSAViz.clear();
@@ -384,6 +386,7 @@
     }
     $('scrub').max = st.steps.length - 1;
     go(0);
+    if (window.DSACoach) window.DSACoach.show(run);
   }
 
   const view = v => { if (window.DSAMobile) window.DSAMobile.show(v); };   // phones show one screen at a time
@@ -479,6 +482,7 @@
   }
   function enterCompare(runs) {
     view('stage');
+    if (window.DSACoach) window.DSACoach.hide();
     const root = $('cmp');
     root.innerHTML = cmpSummary(runs) + '<div class="cmp-grid">' + runs.map((r, i) => `<div class="cmp-col" style="--a:${COLORS[i]}">
       <div class="cmp-h"><i style="background:${COLORS[i]}"></i><b>${esc(st.sols[i].label)}</b><span class="cmp-n"></span></div>

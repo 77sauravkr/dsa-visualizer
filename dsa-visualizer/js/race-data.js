@@ -117,7 +117,8 @@
     },
     {
       id: 'kadane', topic: 'dp', level: 'kadane', title: 'Treasure Streak: biggest sum in a row', demo: 7, sizes: [10, 50, 500],
-      make(n, rnd) { return { nums: seq(n, () => Math.floor(rnd() * 13) - 6) }; },
+      // 4, -9, 4 up front: two good chests that must not be taken together
+      make(n, rnd) { return { nums: [4, -9, 4].concat(seq(n - 3, () => Math.floor(rnd() * 13) - 6)) }; },
       input: d => `nums = [${d.nums}]`,
       when: 'Nothing beats Kadane here: it is the fastest and uses no extra memory.',
       lanes: [
@@ -477,10 +478,10 @@
   // run one approach. record keeps a picture of every step (small inputs only).
   function run(l, data, record) {
     const out = { ops: 0, mem: 0, frames: [], capped: false, answer: undefined };
-    const step = (note, draw, mem) => {
+    const step = (note, draw, mem, bad) => {
       if (++out.ops > CAP) throw FULL;
       if (mem > out.mem) out.mem = mem;
-      if (record) out.frames.push({ note, rows: draw() });
+      if (record) out.frames.push({ note, rows: draw(), bad: !!bad });
     };
     try { out.answer = l.run(data, step); }
     catch (e) { if (e !== FULL && !(e instanceof RangeError)) throw e; out.capped = true; out.ops = CAP; }
@@ -489,7 +490,7 @@
 
   // the whole comparison: a recorded demo plus step counts on growing inputs
   function measure(race, rnd) {
-    const make = n => race.make(n, rnd), ref = race.best != null ? race.best : race.lanes.length - 1;
+    const make = n => race.make(n, rnd), ref = race.best != null ? race.best : race.lanes.map(l => !l.why).lastIndexOf(true);
     const data = make(race.demo);
     const demo = race.lanes.map(l => run(l, data, true));
     const table = race.sizes.map(n => { const d = make(n); return { n, cells: race.lanes.map(l => run(l, d, false)) }; });
@@ -500,7 +501,8 @@
     return { data, demo, table, wrong, winner, ref };
   }
 
-  const api = { RACES, CAP, run, measure, byId: id => RACES.find(r => r.id === id), forTopic: t => ({ hash: 'twosum', binary: 'bsearch', stack: 'parens', queue: 'queue', heap: 'heap', list: 'list', tree: 'tree', graph: 'shortest', window: 'longest', dp: 'coins' })[t] };
+  if (typeof module !== 'undefined' && module.exports) require('./race-more.js')({ RACES, lane, row, pairs, seq });
+  const api = { RACES, lane, row, pairs, seq, CAP, run, measure, byId: id => RACES.find(r => r.id === id), forTopic: t => ({ hash: 'twosum', binary: 'bsearch', stack: 'parens', queue: 'queue', heap: 'heap', list: 'list', tree: 'tree', graph: 'shortest', window: 'longest', dp: 'coins' })[t] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DSARaceData = api;
 })(this);

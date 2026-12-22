@@ -242,3 +242,14 @@ pre.hintbox { white-space: pre-wrap; }
 .race-scroll th, .race-scroll td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
 .race-scroll td u { display: block; height: 4px; border-radius: 2px; background: var(--accent); margin-top: 3px; text-decoration: none; }
 .race-scroll td.off { opacity: .45; }
+
+/* coach: why the dry run failed */
+.coach { margin: 8px 10px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--bad); background: var(--bad-soft); max-height: 38vh; overflow: auto; }
+.coach-h { display: flex; justify-content: space-between; gap: 8px; align-items: start; overflow-wrap: anywhere; }
+.coach ul { margin: 8px 0; padding-left: 18px; }
+.coach li { margin: 4px 0; }
+.coach-b { display: flex; flex-wrap: wrap; gap: 8px; }
+.codeview .cl.fail { background: var(--bad-soft); box-shadow: inset 3px 0 0 var(--bad); }
+.race-why { border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: var(--bad-soft); }
+.race-why button { margin-top: 6px; }
+.race-lane.atbad { box-shadow: inset 0 0 0 2px var(--bad); }
