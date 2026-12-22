@@ -6,7 +6,6 @@
   'use strict';
   const QUOTA = 10485760;           // chrome.storage.local default quota (bytes)
   const KEY = 'dsa.saved', SET = 'dsa.settings';
-  const NS = (root.DSAAccount && root.DSAAccount.ns) || '';         // one space per login (account.js)
 
   const backend = (() => {
     if (root.DSA_BRIDGE) return {
@@ -24,8 +23,8 @@
     }
     return {
       name: 'localStorage', quota: 5 * 1024 * 1024,
-      get: async k => { try { return JSON.parse(localStorage.getItem(k + NS)); } catch (e) { return undefined; } },
-      set: async (k, v) => { localStorage.setItem(k + NS, JSON.stringify(v)); return true; },
+      get: async k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return undefined; } },
+      set: async (k, v) => { localStorage.setItem(k, JSON.stringify(v)); return true; },
       bytes: async () => { let n = 0; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('dsa.')) n += k.length + localStorage.getItem(k).length; } return n * 2; }
     };
   })();

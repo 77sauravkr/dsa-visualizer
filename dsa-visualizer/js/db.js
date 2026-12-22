@@ -4,7 +4,7 @@
    cache: finished run results, so the same code on the same input is not compiled and run again. Disposable. */
 (function (root) {
   'use strict';
-  const NAME = 'dsa-quest' + ((root.DSAAccount && root.DSAAccount.ns) || ''), VERSION = 1, TABLES = ['questions', 'solutions'];
+  const NAME = 'dsa-quest', VERSION = 1, TABLES = ['questions', 'solutions'];
   const CACHE_ENTRIES = 60, CACHE_CHARS = 4e6, CACHE_DAYS = 7;
 
   let opening;

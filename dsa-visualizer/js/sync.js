@@ -120,7 +120,6 @@
 
   // "#sync=KEY" link from the other device. The part after # is never sent to any server.
   async function fromHash() {
-    if (window.DSAAccount && window.DSAAccount.locked) return;          // the link is read again after sign-in
     const m = location.hash.match(/^#sync=([A-Za-z0-9_-]{43})$/);
     if (!m) return;
     history.replaceState(null, '', location.pathname + location.search);

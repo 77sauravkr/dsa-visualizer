@@ -119,7 +119,7 @@
   // a friend's link: ask, then run the same three problems
   function fromChallenge() {
     const c = G.challenge(location.hash, ALL);
-    if (!c || (window.DSAAccount && window.DSAAccount.locked)) return;
+    if (!c) return;
     history.replaceState(null, '', location.pathname + location.search);
     if (state.contest) return App.toast('Finish the contest you are in first, then open the link again.');
     if (window.confirm(`A friend scored ${c.score}. Start the same 3 problems now? You have 30 minutes.`)) beginContest(c);

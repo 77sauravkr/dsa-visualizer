@@ -79,9 +79,6 @@ A push notification at about 7 pm India time (`vercel.json` cron) on days you ha
 
 Filter by level, topic or company. The ☆ on a row holds a bookmark, a solved tick, notes and your own sheets; these are part of backup and sync.
 
-## Logins on a shared device
-**Settings → Login** creates a username and password. Each login has its own progress, solutions, saved work, bookmarks and sync key; the first one keeps what was already saved. Signed out, the app shows only the sign-in screen. This is a lock for people sharing a browser, not a server account: data is not encrypted on disk, and a forgotten password cannot be reset. People on their own devices never see each other's data, with or without a login.
-
 ## On a phone
 Open the site and install it: Android (Chrome) **Settings → Install app**; iPhone (Safari) **Share → Add to Home Screen**. It opens full screen with four tabs (Quest, Code, Tests, Run) and a row of code symbols above the keyboard. Phones use the online server, or Python in the browser (which also works offline after the first load).
 
@@ -97,7 +94,7 @@ Open the site and install it: Android (Chrome) **Settings → Install app**; iPh
 
 ## Tests
 ```bash
-node --test tests/levels.test.js tests/runner.test.js tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js tests/library.test.js tests/sync.test.js tests/remind.test.js tests/catalog.test.js tests/account.test.js   # unit + 6 examples x 3 languages
+node --test tests/levels.test.js tests/runner.test.js tests/engine.test.js tests/complexity.test.js tests/examples.test.js tests/design.test.js tests/program.test.js tests/python.test.js tests/library.test.js tests/sync.test.js tests/remind.test.js tests/catalog.test.js   # unit + 6 examples x 3 languages
 node tests/sheet/run.js                                                           # the Striver-sheet corpus
 node tests/sheet/run.js batch7 --no-probe                                          # one batch, no complexity probes
 ```
