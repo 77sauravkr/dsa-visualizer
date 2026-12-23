@@ -15,6 +15,8 @@ const CASES = [
   ['java', 'Collections.sort(list)', 'class Solution{ public int f(List<Integer> a){ Collections.sort(a); return a.get(0); } }'],
   ['java', 'list.sort(null)', 'class Solution{ public int f(List<Integer> a){ a.sort(null); return a.get(0); } }'],
   ['py', 'sorted(x)', 'def f(a):\n    b = sorted(a)\n    return b[0]'],
+  ['py', 'sorted(x) inside a class', 'class Solution:\n    def f(self, a):\n        b = sorted(a)\n        return b[0]'],
+  ['py', 'x.sort() inside a class', 'class Solution:\n    def f(self, a):\n        a.sort()\n        return a[0]'],
   ['py', 'x.sort()', 'def f(a):\n    a.sort()\n    return a[0]']
 ];
 

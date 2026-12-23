@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Striver-sheet differential test.
-//   node tests/sheet/run.js [filter] [--lang=js,cpp,java] [--trace-check]
+//   node tests/sheet/run.js [filter] [--lang=js,cpp,java] [--trace-check] [--part=1/4]
 // For every problem: brute + optimal, in JS / C++ / Java, on every test input.
 //   - no error, result equals the hand-checked expected value (when given)
 //   - all six implementations agree with each other
@@ -18,8 +18,8 @@ const filter = args.find(a => !a.startsWith('--'));
 const langs = ((args.find(a => a.startsWith('--lang=')) || '--lang=js,cpp,java').split('=')[1]).split(',');
 const withProbe = !args.includes('--no-probe');
 
-function wrapCpp(body) { return /\bclass Solution\b/.test(body) ? body : `class Solution {\npublic:\n${body}\n};`; }
-function wrapJava(body) { return /\bclass Solution\b/.test(body) ? body : `class Solution {\n${body}\n}`; }
+// the same spread-out code that the app shows (tools/build-solved.js), so what you read there is what passed here
+const { cpp: wrapCpp, java: wrapJava } = require('../../../tools/build-solved.js');
 const srcFor = (s, lang) => lang === 'js' ? s.js : lang === 'cpp' ? wrapCpp(s.cpp) : wrapJava(s.java);
 
 function checkTrace(r, src, entry) {
@@ -103,6 +103,8 @@ async function testProblem(p) {
   const files = fs.readdirSync(dir).filter(f => /^batch.*\.js$/.test(f)).sort();
   let problems = [];
   for (const f of files) for (const p of require(path.join(dir, f))) { p.file = f; problems.push(p); }
+  const part = (args.find(a => a.startsWith('--part=')) || '').match(/(\d+)\/(\d+)/);
+  if (part) problems = problems.filter((_, i) => i % +part[2] === +part[1] - 1);
   if (filter) problems = problems.filter(p => p.id.includes(filter) || p.file.includes(filter));
   console.log(`Testing ${problems.length} problems x brute/optimal x [${langs.join(', ')}]${withProbe ? ' + complexity probes' : ''}\n`);
   const t0 = Date.now();

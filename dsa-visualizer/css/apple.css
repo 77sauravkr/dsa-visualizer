@@ -35,11 +35,14 @@ select, input:not([type=range]):not([type=checkbox]), textarea { background: var
 .daily { background: var(--accent-soft); padding: 14px 16px; }
 .city-map button.won, .city-board button.good, .race-lane.done, .city-reveal { box-shadow: inset 0 0 0 1.5px var(--ok); }
 .city-board button.bad, .race-lane.wrong { box-shadow: inset 0 0 0 1.5px var(--bad); }
+.openall { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 4px 14px; font-size: 13px; color: var(--muted); }
 .world-h { font-size: 17px; letter-spacing: -.02em; margin: 0 4px 8px; }
 .lvl, .lvl:nth-child(odd) { background: var(--surface-2); border: 0; border-radius: 0; padding: 11px 14px; box-shadow: inset 0 -.5px 0 var(--border); font-size: 15px; }
 .world-h + .lvl { border-radius: var(--radius) var(--radius) 0 0; }
 .lvl:last-child { border-radius: 0 0 var(--radius) var(--radius); box-shadow: none; }
 .lvl.cur { box-shadow: inset 3px 0 0 var(--accent); }
+.cat-tabs button.on, .cat-edit button.on { background: var(--accent); color: var(--on-accent); }
+.cat-row.cur, .cat-row:hover { background: var(--accent-soft); }
 .cat-card, .win-card { border-radius: 20px; border-color: transparent; }
 .i-tab { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 

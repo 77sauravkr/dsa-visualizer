@@ -161,6 +161,22 @@
     await refreshEntry();
   }
   exSel.addEventListener('change', () => view('code'));
+  // a solved problem from the library: brute force and best solution side by side, with its tests as examples
+  async function loadSolved(x, item) {
+    if (window.DSAQuest) { window.DSAQuest.leaveLevel(); window.DSAQuest.showTab('t-problem'); }
+    if (st.lang === 'py') { st.lang = 'cpp'; renderLangs(); toast('These solutions are in C++ and Java. Switched to C++.'); }
+    stop(); st.runs = [null, null]; st.probe = [null, null]; st.run = null; st.exampleEntry = item.entry; $('probeOut').classList.add('hidden');
+    const time = k => (item.time[k] ? ' · ' + item.time[k] : '');
+    st.sols[0] = blankSol('Brute force' + time('brute'), { cpp: item.brute.cpp, java: item.brute.java, py: '' });
+    st.sols[1] = blankSol('Best' + time('optimal'), { cpp: item.optimal.cpp, java: item.optimal.java, py: '' });
+    st.active = 1;
+    st.question = { id: 'solved:' + x.id, title: x.title, url: x.url, difficulty: x.difficulty, statement: item.text };
+    renderProblem({ url: x.url, title: x.title, difficulty: x.difficulty, entry: item.entry, statement: item.text, open: true, examples: item.tests.map(([args, expected]) => ({ args: [args], expected })) });
+    setExample(0);
+    $('gen').value = item.gen; $('sizes').value = item.sizes;
+    view('code'); leaveView(true); loadEditor(); renderTabs();
+    await refreshEntry();
+  }
 
   // ---------------- problem link ----------------
   let probEx = [];
@@ -177,7 +193,7 @@
       (p.difficulty ? `<span class="diff">${esc(p.difficulty)}</span>` : '') +
       (p.entry ? `<span class="pn">function <code>${esc(p.entry)}</code></span>` : '') + opts + '</div>' +
       (p.note ? `<div class="warn">${esc(p.note)}</div>` : '') +
-      (p.statement ? `<details><summary>Problem statement</summary><pre>${esc(p.statement)}</pre></details>` : '');
+      (p.statement ? `<details${p.open ? ' open' : ''}><summary>Problem statement</summary><pre>${esc(p.statement)}</pre></details>` : '');
     box.classList.remove('hidden');
     const sel = $('probEx'); if (sel) sel.onchange = () => setExample(+sel.value);
   }
@@ -920,7 +936,7 @@
     $('args').value = args; $('expected').value = '';
     await compare();
   }
-  window.DSAApp = { against, setCode, st, go, stop, toast, allowRun, ensureRunner, refreshEntry, deser, argsFor, matches, loadWorkspace: loadSaved, examples: () => probEx };
+  window.DSAApp = { against, setCode, st, go, stop, toast, allowRun, ensureRunner, refreshEntry, deser, argsFor, matches, loadWorkspace: loadSaved, examples: () => probEx, loadSolved };
 
   // ---------------- boot ----------------
   (async function boot() {
@@ -937,6 +953,7 @@
     if (!await connectFromHash()) await checkHelper();
     await loadExample(0);
     await loadFromHash();
+    window.DSACatalog.fromHash();
     window.addEventListener('hashchange', async () => { if (!await connectFromHash()) await loadFromHash(); else await refreshEntry(); });        // pasting another share link into this tab
     window.__dsa = st;      // handy for debugging in the console
   })();

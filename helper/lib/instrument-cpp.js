@@ -199,6 +199,8 @@ async function analyzeCpp(src, wantInstrument, entryName) {
           for (let i = 0; i < body.namedChildCount; i++) {
             const c = body.namedChild(i);
             if (c.type !== 'field_declaration') continue;
+            // a "static const int" never changes and has no address to read, so showing it would break the build
+            if (/^\s*(?:(?:inline|const|constexpr)\s+)*static\b[^=;(]*\bconst/.test(c.text) || /^\s*(?:static\s+)?(?:const|constexpr)\s+static\b/.test(c.text)) continue;
             for (const dcl of fieldChildren(c, 'declarator')) {
               const u = unwrapDeclarator(dcl).node;
               if (!u || u.type === 'function_declarator') continue;

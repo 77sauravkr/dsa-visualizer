@@ -99,7 +99,7 @@
       const l = race.lanes[+b.dataset.mine];
       close(); $('city').classList.add('hidden');
       // a level test is too small to show the difference, so race on a bigger input (kept small where recursion explodes)
-      const big = race.make({ stairs: 12, coins: 14, bsearch: 200, unique: 31 }[race.id] || 30, Math.random);
+      const big = race.make({ stairs: 12, coins: 14, bsearch: 200, unique: 31, queens: 5, lcs: 9 }[race.id] || 30, Math.random);
       window.DSAApp.against(l.name, l.py, Object.values(big).map(v => JSON.stringify(v)).join('\n'));
     }
   });

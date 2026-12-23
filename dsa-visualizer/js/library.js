@@ -44,7 +44,7 @@
     createdAt: num(s.createdAt), updatedAt: num(s.updatedAt) });
 
   // your own marks on problems (bookmark, solved, note, sheets), keyed by the problem's link
-  const MARK_URL = /^https:\/\/(leetcode\.com|www\.geeksforgeeks\.org|takeuforward\.org|www\.naukri\.com)\/\S{1,300}$/;
+  const MARK_URL = /^https:\/\/(leetcode\.com|www\.geeksforgeeks\.org|takeuforward\.org|www\.naukri\.com|dsa-visualizer-nu-nine\.vercel\.app)\/\S{1,300}$/;
   const cleanMarks = o => Object.fromEntries(Object.entries(obj(o)).filter(([k]) => MARK_URL.test(k)).slice(0, 5000).map(([k, v]) => [k, {
     site: str(obj(v).site, 20), n: num(obj(v).n), title: str(obj(v).title, 200), d: Math.min(3, num(obj(v).d)), star: obj(v).star === true, done: obj(v).done === true,
     note: str(obj(v).note, 4000), sheets: (Array.isArray(obj(v).sheets) ? obj(v).sheets : []).filter(x => typeof x === 'string' && x).map(x => x.slice(0, 40)).slice(0, 20), at: num(obj(v).at) }]));
@@ -63,7 +63,7 @@
     const flags = o => ({ solved: o.solved === true, fast: o.fast === true, pure: o.pure === true });
     return {
       game: {
-        xp: num(g.xp), streak: num(g.streak), lastDay: date(g.lastDay), combo: num(g.combo), mute: g.mute === true,
+        xp: num(g.xp), streak: num(g.streak), lastDay: date(g.lastDay), combo: num(g.combo), mute: g.mute === true, open: g.open === true,
         codeAt: byKey(g.codeAt, v => Object.fromEntries(LANGS.map(l => [l, num(obj(v)[l])]).filter(x => x[1]))),
         days: Object.fromEntries(Object.entries(obj(g.days)).filter(([k, v]) => date(k) && num(v))),
         review: byKey(g.review, v => ({ stage: num(obj(v).stage), due: date(obj(v).due) })),
@@ -123,6 +123,7 @@
     const contests = [...new Map([...(b.contests || []), ...(a.contests || [])].map(r => [r.at, r])).values()].sort((x, y) => y.at - x.at).slice(0, 20);
     const most = (x = {}, y = {}) => { const out = Object.assign({}, x); for (const [k, v] of Object.entries(y)) out[k] = Math.max(out[k] || 0, v); return out; };
     const game = Object.assign({}, a, {
+      open: !!(a.open || b.open),
       more: most(a.more, b.more), misses: most(a.misses, b.misses), guessed: Object.assign({}, b.guessed, a.guessed),
       xp: Math.max(a.xp || 0, b.xp, xpFloor ? xpFloor(done) : 0), streak: newer.streak || 0, lastDay: newer.lastDay || '', combo: Math.max(a.combo || 0, b.combo),
       done, hinted: Object.assign({}, b.hinted, a.hinted), badges: [...new Set([...(a.badges || []), ...b.badges])], code, codeAt, review, days, contests

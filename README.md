@@ -25,6 +25,7 @@
 - No AI API needed
 
 ### 📚 Find any problem
+- **124 classic problems solved here** in C++, Java and Python, brute force and best way, ready to run step by step
 - Separate lists for **LeetCode, Coding Ninjas, TUF and GFG** (press `Ctrl/Cmd + K`)
 - Search by number or name; filter by level, topic (LeetCode) or company (Coding Ninjas)
 - Bookmarks, notes, your own sheets with progress bars, and a random unsolved problem
@@ -32,8 +33,9 @@
 ![Problem browser](docs/problems.png)
 
 ### 🎮 Keep coming back
-- 32 levels in 8 worlds, with XP, stars, streaks, badges and boss levels
-- **Which way is best?**: watch different data structures race on the same problem, step by step, and see why one wins.
+- **77 levels in 19 worlds** (arrays to tries, union-find, topological sort and shortest paths), with XP, stars, streaks, badges and boss levels; or open every level at once
+- **Which way is best?**: watch different data structures race on the same problem, step by step, and see why one wins
+- **When a solution fails**, a coach shows the smallest failing input and what to look at first
 - **DSA City:** one puzzle per topic, then where that idea is used in real life
 - Three-step hints and a time-complexity guessing game
 - Spaced revision, a weak-topic report and an activity map

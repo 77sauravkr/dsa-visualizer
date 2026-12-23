@@ -88,4 +88,19 @@ for (const lang of ['cpp', 'java']) {
     });
   }
 }
+
+// constants shared by all objects are part of many designs; the tracer must not break them
+test('design / class with a static constant / cpp', { timeout: 120000 }, async () => {
+  const code = `class Dice {
+    static const int LAST = 6;
+    static constexpr int FIRST = 1;
+    int at;
+public:
+    Dice() { at = FIRST; }
+    int next() { at = std::min(at + 2, LAST); return at; }
+};`;
+  const r = await runLang('cpp', code, 'Dice', ['["Dice","next","next","next"]', '[[],[],[],[]]']);
+  assert.strictEqual(r.error, null, r.error && r.error.message);
+  assert.deepStrictEqual(r.value, [null, 3, 5, 6]);
+});
 void deser;

@@ -56,7 +56,7 @@
     $('daily').innerHTML = done ? `<b>Daily quest complete ✓</b><br>Streak: ${streak} day${streak === 1 ? '' : 's'}. Come back tomorrow to keep it.`
       : `<b>Daily quest: solve 1 level</b> (+30 XP)<br>${next ? `Next up: <button class="linklike" data-level="${next.id}">${esc(next.title)}</button>` : 'Replay any level for missing stars.'}`;
     renderExtras(today);
-    $('map').innerHTML = WORLDS.map((w, wi) => {
+    $('map').innerHTML = `<div class="openall"><span>${ALL.filter(l => state.done[l.id]).length} / ${ALL.length} levels solved</span><button data-openall aria-pressed="${!!state.open}">${state.open ? '🔒 Unlock in order' : '🔓 Open all levels'}</button></div>` + WORLDS.map((w, wi) => {
       const got = w.levels.reduce((a, l) => a + G.stars(state.done[l.id]), 0);
       return `<div class="world"><div class="world-h">${wi + 1}. ${esc(w.name)}<span>${got} / ${w.levels.length * 3} ★</span></div>` + w.levels.map(l => {
         const open = G.unlocked(state, WORLDS, l), d = state.done[l.id];
@@ -158,7 +158,7 @@
       (mode === 'contest' ? '<p class="hintbox">Contest problem: no hints. Submit when ready.</p>' : mode === 'revise' ? '<p class="hintbox">Revision: solve it again from memory.</p>' : '') +
       `<ul>${mark(d, 'Pass every test')}${mark(d && d.fast, `Beat the step budget: ${l.budget.toLocaleString()} steps on the large input`)}${mark(d && d.pure, 'Solve it without the hint')}</ul>` +
       (mode === 'contest' ? '' : hints(l, d) + quiz(l)) +
-      (mode !== 'contest' && window.DSARaceData.byId(l.id) ? `<p><button data-race="${l.id}">⚖️ ${d ? 'Is this the best way? Compare' : 'Compare data structures (shows solutions)'}</button></p>` : '');
+      (mode !== 'contest' && window.DSARaceData.forLevel(l) ? `<p><button data-race="${window.DSARaceData.forLevel(l)}">⚖️ ${d ? 'Is this the best way? Compare' : 'Compare data structures (shows solutions)'}</button></p>` : '');
     const h = $('hintBtn'); if (h) h.onclick = () => {
       if (state.hinted[l.id]) state.more[l.id] = Math.max(1, state.more[l.id] || 1) + 1; else state.hinted[l.id] = true;
       persist(); render();
@@ -305,7 +305,7 @@
       <p>+${res.xp} XP${res.daily ? ` · +${res.daily} daily bonus` : ''}${res.revised ? ` · +${res.revised} revision` : ''}</p>
       ${res.badges.map(b => `<p>🏅 New badge: <b>${G.BADGES[b][0]}</b></p>`).join('')}
       ${res.stars.fast ? '' : `<p class="hint">Missing star: do it in ${l.budget.toLocaleString()} steps or fewer.</p>`}
-      ${window.DSARaceData.byId(l.id) ? `<button data-w="race" data-race="${l.id}">⚖️ Is this the best way? Compare</button>` : ''}
+      ${window.DSARaceData.forLevel(l) ? `<button data-w="race" data-race="${window.DSARaceData.forLevel(l)}">⚖️ Is this the best way? Compare</button>` : ''}
       <div class="row"><button data-w="stay">Stay</button>${next && G.unlocked(state, WORLDS, next) ? '<button class="primary" data-w="next">Next level →</button>' : ''}</div></div>`;
     d.onclick = e => {
       const w = e.target.dataset.w;
@@ -324,6 +324,7 @@
   }
 
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-openall]')) { state.open = !state.open; persist(); render(); return; }
     const b = e.target.closest('[data-level],[data-revise],[data-contest]'); if (!b) return;
     if (b.dataset.revise) openLevel(b.dataset.revise, 'revise');
     else if (b.dataset.contest) openLevel(b.dataset.contest, 'contest');

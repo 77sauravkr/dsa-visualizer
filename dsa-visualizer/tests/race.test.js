@@ -2,14 +2,14 @@
 // and the deliberately wrong shortcuts really are caught.
 const test = require('node:test');
 const assert = require('node:assert');
-const { RACES, measure, byId, forTopic } = require('../js/race-data.js');
+const { RACES, measure, byId, forLevel, forTopic } = require('../js/race-data.js');
 const { ALL } = require('../js/levels.js');
 const { TOPICS } = require('../js/city-games.js');
 
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 // an approach carries `why` exactly when it gives a wrong answer
 const WRONG = Object.fromEntries(RACES.map(r => [r.id, r.lanes.map((l, i) => (l.why ? i : -1)).filter(i => i >= 0)]));
-const WINNER = { twosum: 2, unique: 1, longest: 2, kadane: 2, bsearch: 2, parens: 2, greater: 1, stairs: 2, coins: 2, shortest: 2, queue: 2, heap: 2, list: 1, tree: 2, sum: 0, max: 0, reverse: 0, palin: 0, insert: 2, count: 2, rotated: 2, temps: 2, histogram: 2, robber: 3, lis: 3, listsum: 0, revlist: 2, middle: 2, merge: 2, depth: 0, treesum: 0, leaves: 0, isbst: 2, degree: 2, haspath: 2, islands: 0 };
+const WINNER = { twosum: 2, unique: 1, longest: 2, kadane: 2, bsearch: 2, parens: 2, greater: 1, stairs: 2, coins: 2, shortest: 2, queue: 2, heap: 2, list: 1, tree: 2, sum: 0, max: 0, reverse: 0, palin: 0, insert: 2, count: 2, rotated: 2, temps: 2, histogram: 2, robber: 3, lis: 3, listsum: 0, revlist: 2, middle: 2, merge: 2, depth: 0, treesum: 0, leaves: 0, isbst: 2, degree: 2, haspath: 2, islands: 0, kthbig: 2, queens: 1, jump: 2, rooms: 1, prefixes: 2, extraroad: 2, single: 2, lcs: 2, cancourse: 2, dijkstra: 2, rain: 2 };
 
 for (const race of RACES) {
   test(`race ${race.id}`, () => {
@@ -27,7 +27,7 @@ for (const race of RACES) {
   });
 }
 test('every level has a comparison', () => {
-  for (const l of ALL) assert.ok(byId(l.id), l.id);
+  for (const l of ALL) assert.ok(byId(forLevel(l)), l.id);
 });
 test('every DSA City topic has a race', () => {
   for (const t of TOPICS) assert.ok(byId(forTopic(t.id)), t.id);

@@ -3,6 +3,7 @@
 (function (root) {
   'use strict';
   const SITES = {
+    solved: { name: 'Solved here', url: s => `https://dsa-visualizer-nu-nine.vercel.app/#solved=${s}`, fetch: true, home: '' },      // our own solutions: tools/build-solved.js
     leetcode: { name: 'LeetCode', url: s => `https://leetcode.com/problems/${s}/`, fetch: true, home: 'https://leetcode.com/problemset/' },
     gfg: { name: 'GFG', url: s => `https://www.geeksforgeeks.org/problems/${s}/1`, fetch: true, home: 'https://www.geeksforgeeks.org/explore' },
     tuf: { name: 'TUF', url: s => `https://takeuforward.org/practice/dsa/${s}`, fetch: false, home: 'https://takeuforward.org/practice/dsa' },
@@ -29,7 +30,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const data = {};
-  let site = 'leetcode', view = 'all', shown = 100, pick = 0, editing = '', tried = new Map(), marks = {}, found = [], filled = '';
+  let site = 'solved', view = 'all', shown = 100, pick = 0, editing = '', tried = new Map(), marks = {}, found = [], filled = '';
 
   async function load(name) {
     if (!data[name]) data[name] = fetch(`catalog/${name}.json`).then(r => r.ok ? r.json() : null).catch(() => null)
@@ -91,9 +92,10 @@
   async function render() {
     const s = SITES[site], want = site, box = $('catList');
     document.querySelectorAll('[data-site]').forEach(b => b.classList.toggle('on', !mine() && b.dataset.site === site));
-    $('catHome').href = s.home; $('catHome').textContent = `Open ${s.name} ↗`;
+    $('catHome').classList.toggle('hidden', !s.home); $('catHome').href = s.home || '#'; $('catHome').textContent = `Open ${s.name} ↗`;
     const j = await load(site);
     if (want !== site) return;
+    if (!j && site !== 'solved') document.querySelector(`[data-site="${site}"]`).classList.add('hidden');      // no list yet: links from that site still work in the bar at the top
     fillSelects(j);
     if (!j && !mine()) {
       found = [];
@@ -118,7 +120,16 @@
 
   // load it into the editor where the runner can read the page; otherwise the site opens
   const loadable = x => SITES[x.site].fetch && !x.paid;
-  function load_(x) { close(); $('probUrl').value = x.url; $('probForm').requestSubmit(); }
+  async function openSolved(id) {
+    const j = await load('solved'), row = j && j.rows.find(r => r[2] === id);
+    if (!row) return;
+    close();
+    await root.DSAApp.loadSolved({ id, title: row[1], url: SITES.solved.url(id), difficulty: DIFF[row[3]] }, j.items[id]);
+  }
+  const solvedId = url => (String(url).match(/#solved=([\w-]+)$/) || [])[1];
+  function fromHash() { const id = solvedId(location.hash); if (id) { history.replaceState(null, '', location.pathname + location.search); openSolved(id); } }
+  addEventListener('hashchange', fromHash);
+  function load_(x) { const id = solvedId(x.url); if (id) return openSolved(id); close(); $('probUrl').value = x.url; $('probForm').requestSubmit(); }
 
   function click(e) {
     const row = e.target.closest('.cat-row'), more = e.target.closest('[data-edit]'), act = e.target.closest('[data-act],[data-sheet]');
@@ -151,6 +162,8 @@
   async function open() {
     $('catalog').classList.remove('hidden'); shown = 100; pick = 0; editing = '';
     $('catFind').focus(); $('catFind').select();
+    // the GFG list is optional (node tools/build-catalog.js gfg): no list, no tab
+    fetch('catalog/gfg.json', { method: 'HEAD' }).then(r => { if (r.status === 404) document.querySelector('.cat-tabs [data-site="gfg"]').classList.add('hidden'); }).catch(() => {});
     try {
       if (!saving) marks = (await DSAStore.settings()).marks || {};
       tried = new Map((await root.DSALibrary.list()).filter(x => x.q.url).map(x => [x.q.url, x.sols.some(s => s.accepted) ? 'solved' : 'tried']));
@@ -167,7 +180,7 @@
     const option = [...$('catTopic').options].find(o => o.textContent.startsWith(tag + ' ('));
     if (option) { $('catTopic').value = option.value; reset(); }
   }
-  root.DSACatalog = { openTopic };
+  root.DSACatalog = { openTopic, fromHash };
 
   $('catalogBtn').onclick = open;
   $('catClose').onclick = close;

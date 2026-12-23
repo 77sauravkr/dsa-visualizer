@@ -402,9 +402,9 @@ class _SortCount(ast.NodeTransformer):
         self.generic_visit(node)
         f = node.func
         if isinstance(f, ast.Name) and f.id == 'sorted':
-            node.func = ast.copy_location(ast.Name('__dsa_sorted', ast.Load()), f)
+            node.func = ast.copy_location(ast.Name('_dsa_sorted_', ast.Load()), f)
         elif isinstance(f, ast.Attribute) and f.attr == 'sort':
-            return ast.copy_location(ast.Call(func=ast.Name('__dsa_sortm', ast.Load()), args=[f.value] + node.args, keywords=node.keywords), node)
+            return ast.copy_location(ast.Call(func=ast.Name('_dsa_sortm_', ast.Load()), args=[f.value] + node.args, keywords=node.keywords), node)
         return node
 
 def compile_user(src):
@@ -508,7 +508,7 @@ def run(src_path, out_path, c):
     ns = {'__name__': '__main__' if program else '__user__', '__builtins__': __builtins__}
     exec(PRELUDE, ns)
     ns['ListNode'] = _ListNode; ns['TreeNode'] = _TreeNode
-    ns['__dsa_sorted'] = _dsa_sorted; ns['__dsa_sortm'] = _dsa_sortm
+    ns['_dsa_sorted_'] = _dsa_sorted; ns['_dsa_sortm_'] = _dsa_sortm
     base = set(ns.keys())
     PRELUDE_NAMES = set(base)
     result, args_after, err, raw_ms = None, None, None, None

@@ -6,6 +6,7 @@ const { WORLDS, ALL, starter } = require('../js/levels.js');
 const G = require('../js/game.js');
 
 const PY = {
+  ...require('./solutions-more.js'),
   sumAll: 't=0\nfor x in nums: t+=x\nreturn t',
   findMax: 'b=nums[0]\nfor x in nums:\n    if x>b: b=x\nreturn b',
   twoSum: 'seen={}\nfor i,x in enumerate(nums):\n    if target-x in seen: return [seen[target-x], i]\n    seen[x]=i\nreturn []',
@@ -42,9 +43,10 @@ const PY = {
 const solution = l => starter(l, 'py').split('\n').slice(0, 2).join('\n') + '\n' + PY[l.fn].split('\n').map(x => '        ' + x).join('\n') + '\n';
 
 test('every level: reference solution is right and within budget', async () => {
-  assert.strictEqual(ALL.length, 32);
+  assert.strictEqual(ALL.length, 77);
   assert.strictEqual(new Set(ALL.map(l => l.id)).size, ALL.length);
-  for (const l of ALL) {
+  const todo = ALL.slice(), worker = async () => { for (let l; (l = todo.shift());) await check(l); };     // four at a time
+  const check = async l => {
     for (const [args, want] of l.tests) {
       const r = await exec.run({ lang: 'py', code: solution(l), entry: l.fn, args, mode: 'count' });
       assert.ok(!r.error, l.id + ' ' + JSON.stringify(r.error));
@@ -52,11 +54,12 @@ test('every level: reference solution is right and within budget', async () => {
     }
     const big = await exec.run({ lang: 'py', code: solution(l), entry: l.fn, args: l.big(), mode: 'count' });
     assert.ok(!big.error && big.stats.steps <= l.budget * 0.8, `${l.id}: ${big.stats.steps} steps, budget ${l.budget}`);
-  }
+  };
+  await Promise.all([1, 2, 3, 4].map(worker));
 });
 
 test('starter code compiles in C++ and Java', async () => {
-  for (const lang of ['cpp', 'java']) for (const l of [ALL[0], ALL[2], ALL[5], ALL[16], ...['revlist', 'merge', 'isbst', 'shortest'].map(id => ALL.find(x => x.id === id))]) {
+  for (const lang of ['cpp', 'java']) for (const l of [ALL[0], ALL[2], ALL[5], ALL[16], ...['revlist', 'merge', 'isbst', 'shortest', 'prefixes', 'common', 'permute', 'insertiv', 'tour'].map(id => ALL.find(x => x.id === id))]) {
     const r = await exec.run({ lang, code: starter(l, lang), entry: l.fn, args: l.tests[0][0], mode: 'count' });
     assert.ok(!r.error, lang + ' ' + l.id);
   }
@@ -134,4 +137,26 @@ test('hints, time guess, weak topic and challenge link', () => {
   const done = G.finishContest(s, ALL, 2000);
   assert.equal(done.rival, 250);
   assert.equal(G.challengeHash(done), '#vs=sum.max.lis.0');
+});
+
+test('open all levels: every level opens, and the choice survives a backup', () => {
+  const s = G.fresh(), last = ALL[ALL.length - 1];
+  assert.ok(!G.unlocked(s, WORLDS, last));
+  s.open = true;
+  assert.ok(ALL.every(l => G.unlocked(s, WORLDS, l)));
+});
+
+test('slow ways miss the budget on the new levels', async () => {
+  const slow = {
+    rooms: 'best=0\nfor s,_ in intervals:\n    c=0\n    for a,b in intervals:\n        if a<=s<b: c+=1\n    best=max(best,c)\nreturn best',
+    rain: 't=0\nfor i in range(len(nums)):\n    l=r=0\n    for j in range(len(nums)):\n        if j<=i: l=max(l,nums[j])\n        if j>=i: r=max(r,nums[j])\n    t+=min(l,r)-nums[i]\nreturn t',
+    maxxor: 'best=0\nfor a in nums:\n    for b in nums:\n        best=max(best,a^b)\nreturn best',
+    mediantwo: 'm=[]\ni=j=0\nwhile i<len(a) or j<len(b):\n    if j==len(b) or (i<len(a) and a[i]<=b[j]):\n        m.append(a[i])\n        i+=1\n    else:\n        m.append(b[j])\n        j+=1\nreturn m[(len(m)-1)//2]'
+  };
+  await Promise.all(Object.entries(slow).map(async ([id, py]) => {
+    const l = ALL.find(x => x.id === id);
+    const code = starter(l, 'py').split('\n').slice(0, 2).join('\n') + '\n' + py.split('\n').map(x => '        ' + x).join('\n') + '\n';
+    const r = await exec.run({ lang: 'py', code, entry: l.fn, args: l.big(), mode: 'count' });
+    assert.ok(r.error || r.stats.steps > l.budget, `${id}: ${r.stats && r.stats.steps} steps fit in ${l.budget}`);
+  }));
 });

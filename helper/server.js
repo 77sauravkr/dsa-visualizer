@@ -30,10 +30,12 @@ if (!PUBLIC && !TOKEN) { TOKEN = crypto.randomBytes(24).toString('hex'); fs.writ
 
 // The published web page. Locally it may call this helper ("Run on: My computer") but still needs the token.
 const SITE = process.env.DSA_SITE || 'https://dsa-visualizer-nu-nine.vercel.app';
+// Traffic Tycoon's Code Lab runs its Java and C++ problems here too; https://localhost is its Android app.
+const FRIENDS = ['https://traffic-tycoon-omega.vercel.app', 'https://localhost'];
 const SELF = [`http://127.0.0.1:${PORT}`, `http://localhost:${PORT}`];
 const EXTENSION = /^chrome-extension:\/\/[a-p]{32}$/;
 const LOOPBACK = /^http:\/\/(127\.0\.0\.1|localhost):\d{1,5}$/;     // a page served by someone's own helper choosing "Online server"
-const originOk = o => PUBLIC ? !!o && (ALLOWED.includes(o) || LOOPBACK.test(o) || EXTENSION.test(o))
+const originOk = o => PUBLIC ? !!o && (ALLOWED.includes(o) || FRIENDS.includes(o) || LOOPBACK.test(o) || EXTENSION.test(o))
   : (!o || SELF.includes(o) || o === SITE || ALLOWED.includes(o) || EXTENSION.test(o));
 
 // ---- hosted-mode guards

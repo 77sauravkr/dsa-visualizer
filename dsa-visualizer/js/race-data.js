@@ -501,8 +501,8 @@
     return { data, demo, table, wrong, winner, ref };
   }
 
-  if (typeof module !== 'undefined' && module.exports) require('./race-more.js')({ RACES, lane, row, pairs, seq });
-  const api = { RACES, lane, row, pairs, seq, CAP, run, measure, byId: id => RACES.find(r => r.id === id), forTopic: t => ({ hash: 'twosum', binary: 'bsearch', stack: 'parens', queue: 'queue', heap: 'heap', list: 'list', tree: 'tree', graph: 'shortest', window: 'longest', dp: 'coins' })[t] };
+  if (typeof module !== 'undefined' && module.exports) { require('./race-more.js')({ RACES, lane, row, pairs, seq }); require('./race-worlds.js')({ RACES, lane, row, pairs, seq }); }
+  const api = { RACES, lane, row, pairs, seq, CAP, run, measure, byId: id => RACES.find(r => r.id === id), forLevel: l => RACES.some(r => r.id === l.id) ? l.id : l.race || '', forTopic: t => ({ hash: 'twosum', binary: 'bsearch', stack: 'parens', queue: 'queue', heap: 'heap', list: 'list', tree: 'tree', graph: 'shortest', window: 'longest', dp: 'coins' })[t] };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DSARaceData = api;
 })(this);

@@ -7,7 +7,7 @@ fs.mkdirSync(path.join(OUT, 'js/vendor'), { recursive: true });
 fs.mkdirSync(path.join(OUT, 'css'), { recursive: true });
 for (const f of ['manifest.json', 'background.js', 'app.html', 'host.js']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, f));
 for (const f of fs.readdirSync(path.join(SRC, 'js'))) { const p = path.join(SRC, 'js', f); if (fs.statSync(p).isFile()) fs.copyFileSync(p, path.join(OUT, 'js', f)); }
-for (const f of ['css/style.css', 'css/ide.css', 'css/mobile.css', 'icon.svg']) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
+for (const f of ['css/style.css', 'css/ide.css', 'css/mobile.css', 'css/apple.css', 'icon.svg']) fs.copyFileSync(path.join(SRC, f), path.join(OUT, f));
 fs.cpSync(path.join(SRC, 'catalog'), path.join(OUT, 'catalog'), { recursive: true });
 for (const f of ['leetcode.js', 'leetcode-main.js']) fs.copyFileSync(path.join(__dirname, f), path.join(OUT, f));
 // sandbox.html = the app, with the bridge loaded first and no served-by-helper config placeholder

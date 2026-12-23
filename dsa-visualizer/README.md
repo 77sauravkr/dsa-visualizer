@@ -1,19 +1,19 @@
 # DSA Visualizer
 
-Paste a LeetCode link (or write your own solution in C++, Java or Python), and and watch it run step by step: current line, variables,
+Paste a LeetCode link (or write your own solution in C++, Java or Python), and watch it run step by step: current line, variables,
 arrays with pointer arrows, 2D DP tables, hash maps/sets, linked lists, trees, stacks and the recursion call stack.
 It counts what your code actually does (steps, loop iterations, calls, memory), runs it on growing inputs to work out
 time and space complexity, and compares brute force against the optimal solution. **No AI API, no account, no cost.**
 
 ## Which way is best?
 
-Solved a level, or stuck on one? **Compare** runs two or three approaches to it side by side on the same input, draws the data structure each one uses (hash map, stack, heap, tree…), counts every step, shows how the counts grow with the input and says which one wins and when you would pick another. Some shortcuts are deliberately wrong, so you can see them fail. In Python you can race your own code against any of them. There are 14 comparisons: 10 quest levels, plus queue, heap, linked list and tree.
+Solved a level, or stuck on one? **Compare** runs two or three approaches to it side by side on the same input, draws the data structure each one uses (hash map, stack, heap, tree…), counts every step, shows how the counts grow with the input and says which one wins and when you would pick another. Some shortcuts are deliberately wrong, so you can see them fail. In Python you can race your own code against any of them. There are 47 comparisons, and every world of the quest has some.
 
 ## Quest mode
 
-32 levels in eight worlds (arrays, strings, binary search, stacks, dynamic programming, linked lists, trees, graphs), each with up to three stars:
+77 levels in 19 worlds (arrays, strings, binary search, stacks, dynamic programming, linked lists, trees, graphs, heaps, backtracking, greedy, intervals, tries, union-find, bits, grids, topological sort, shortest paths and a final mix), each with up to three stars:
 pass every test, stay inside a step budget on a large input, and solve it without the hint. XP, ranks, a daily streak,
-badges and boss levels. Progress is saved in your browser, unless you turn on cloud sync (below).
+badges and boss levels. **Open all levels** skips the unlocking. Progress is saved in your browser, unless you turn on cloud sync (below).
 
 Also: **Run tests** (every case at once), click a code line to jump to it, click its number for a breakpoint,
 **Guess mode** (predict the next value), **⤓ Video** (save a dry run), install it as an app (Python in the browser works offline),
@@ -79,7 +79,7 @@ Server setup, once: in the Vercel project open **Storage → Create Database →
 A push notification at about 7 pm India time (`vercel.json` cron) on days you have not solved a level. Needs the database above, plus three environment variables in Vercel: run `node tools/make-vapid.js` and add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `CRON_SECRET`, then redeploy. **Settings → Turn on reminder** appears once they are set. On iPhone, install the app to the home screen first.
 
 ## Problem browser
-**Problems** (or **Ctrl/Cmd+K**) lists LeetCode, GFG, TUF and Coding Ninjas separately, searchable by number or name. Only names, numbers, difficulty and links are stored, never statements. Choosing a LeetCode, GFG or Coding Ninjas problem loads it through the existing link fetcher; TUF and premium problems open on their own site. Refresh the lists with `node tools/build-catalog.js` (or name the sites, e.g. `gfg`).
+**Problems** (or **Ctrl/Cmd+K**) starts with **Solved here**: 124 classic problems with a brute force and a best solution in C++, Java and Python (`tools/build-solved.js` builds the list from the tests in `tests/sheet/`). It also lists LeetCode, GFG, TUF and Coding Ninjas separately, searchable by number or name. Only names, numbers, difficulty and links are stored, never statements. Choosing a LeetCode, GFG or Coding Ninjas problem loads it through the existing link fetcher; TUF and premium problems open on their own site. Refresh the lists with `node tools/build-catalog.js` (or name the sites, e.g. `gfg`).
 
 Filter by level, topic or company. The ☆ on a row holds a bookmark, a solved tick, notes and your own sheets; these are part of backup and sync.
 

@@ -8,17 +8,19 @@
     str: { cpp: 'string', java: 'String', py: 'str' },
     bool: { cpp: 'bool', java: 'boolean', py: 'bool' },
     'int[][]': { cpp: 'vector<vector<int>>', java: 'int[][]', py: 'List[List[int]]' },
+    'str[]': { cpp: 'vector<string>', java: 'String[]', py: 'List[str]' },
     list: { cpp: 'ListNode*', java: 'ListNode', py: 'Optional[ListNode]' },
     tree: { cpp: 'TreeNode*', java: 'TreeNode', py: 'Optional[TreeNode]' }
   };
   const EMPTY = {
+    'int[][]': { cpp: '{}', java: 'new int[][]{}', py: '[]' },
     'int[]': { cpp: '{}', java: 'new int[]{}', py: '[]' }, int: { cpp: '0', java: '0', py: '0' },
     str: { cpp: '""', java: '""', py: '""' }, bool: { cpp: 'false', java: 'false', py: 'False' },
     list: { cpp: 'nullptr', java: 'null', py: 'None' }, tree: { cpp: 'nullptr', java: 'null', py: 'None' }
   };
   function starter(l, lang) {
     const t = x => TYPES[x][lang];
-    if (lang === 'cpp') return `class Solution {\npublic:\n    ${t(l.ret)} ${l.fn}(${l.params.map(([n, x]) => t(x) + (x.startsWith('int[') ? '&' : '') + ' ' + n).join(', ')}) {\n        // your code here\n        return ${EMPTY[l.ret].cpp};\n    }\n};\n`;
+    if (lang === 'cpp') return `class Solution {\npublic:\n    ${t(l.ret)} ${l.fn}(${l.params.map(([n, x]) => t(x) + (x.endsWith('[]') ? '&' : '') + ' ' + n).join(', ')}) {\n        // your code here\n        return ${EMPTY[l.ret].cpp};\n    }\n};\n`;
     if (lang === 'java') return `class Solution {\n    public ${t(l.ret)} ${l.fn}(${l.params.map(([n, x]) => t(x) + ' ' + n).join(', ')}) {\n        // your code here\n        return ${EMPTY[l.ret].java};\n    }\n}\n`;
     return `class Solution:\n    def ${l.fn}(self, ${l.params.map(([n, x]) => n + ': ' + t(x)).join(', ')}) -> ${t(l.ret)}:\n        # your code here\n        return ${EMPTY[l.ret].py}\n`;
   }
@@ -109,6 +111,8 @@
       L('shortest', 'Boss: The Royal Messenger', 'Medium', 'shortestPath', Path, 'int', 'Return the fewest roads from <code>src</code> to <code>dst</code>, or -1 if there is no way.',
         [[[4, [[0, 1], [1, 2], [2, 3], [0, 3]], 0, 3], 1], [[5, [[0, 1], [1, 2], [2, 3], [3, 4]], 0, 4], 4], [[3, [[0, 1]], 0, 2], -1], [[2, [[0, 1]], 1, 1], 0]], () => [300, chain(300), 0, 299], 15000, 'Breadth-first search visits towns in order of distance.') ] }
   );
+  const extra = (typeof module !== 'undefined' && module.exports ? require('./levels-more.js') : root.DSALevelsMore)({ L, seq });
+  WORLDS.push(...extra.worlds);
   // hint 2 (the approach), hint 3 (an outline) and the time the intended solution takes
   const MORE = {
     sum: ['O(n)', 'One variable is enough. Visit every value exactly once and add it on.', 'total = 0\nfor each x in nums: total += x\nreturn total'],
@@ -144,11 +148,12 @@
     islands: ['O(n + e)', 'Each new search from an unvisited town finds one whole kingdom.', 'build neighbour lists, count = 0\nfor t in towns: if unseen: count++; walk from t, marking all\nreturn count'],
     shortest: ['O(n + e)', 'Visit in rings: all towns 1 road away, then 2, and so on.', 'dist[src] = 0; queue = [src]\nwhile queue: x = take front\n  for y next to x: if no dist: dist[y] = dist[x] + 1; add y\nreturn dist[dst] or -1']
   };
+  Object.assign(MORE, extra.more);
   const GRAPH_TIMES = ['O(n)', 'O(n + e)', 'O(n × e)', 'O(n²)'], COIN_TIMES = ['O(amount)', 'O(amount × coins)', 'O(coins^amount)', 'O(coins × log amount)'];
   WORLDS.forEach((w, wi) => w.levels.forEach((l, i) => {
-    const [time, approach, outline] = MORE[l.id];
-    Object.assign(l, { world: wi, index: i, boss: i === w.levels.length - 1, approach, outline, time,
-      times: time === 'O(n + e)' ? GRAPH_TIMES : l.id === 'coins' ? COIN_TIMES : ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)'] });
+    const [time, approach, outline, times] = MORE[l.id];
+    Object.assign(l, { world: wi, index: i, race: w.race && l.id !== w.race ? w.race : '', boss: i === w.levels.length - 1, approach, outline, time,
+      times: times || (time === 'O(n + e)' ? GRAPH_TIMES : l.id === 'coins' ? COIN_TIMES : ['O(1)', 'O(log n)', 'O(n)', 'O(n log n)', 'O(n²)']) });
   }));
 
   const api = { WORLDS, ALL: WORLDS.flatMap(w => w.levels), starter };

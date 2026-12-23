@@ -121,12 +121,12 @@
     if (!d) return;
     const level = window.DSAQuest && window.DSAQuest.current(), box = $('coach');
     const contest = level && !$('levelInfo').querySelector('#hintBtn') && /Contest problem/.test($('levelInfo').textContent);
-    const compare = level && !contest && window.DSARaceData.byId(level.id);
+    const compare = level && !contest && window.DSARaceData.forLevel(level);
     box.innerHTML = `<div class="coach-h"><b>✖ ${esc(d.title)}</b><button data-coach="x" aria-label="Close">✕</button></div>` +
       `<ul>${d.tips.map(t => `<li>${rich(t)}</li>`).join('')}</ul><div class="coach-b">` +
       `<button class="primary" data-coach="jump">Show where (line ${d.line})</button>` +
       (level && !contest ? '<button data-coach="hint">Hint: how to solve it</button>' : '') +
-      (compare ? `<button data-race="${level.id}">Compare data structures</button>` : '') + '</div>';
+      (compare ? `<button data-race="${compare}">Compare data structures</button>` : '') + '</div>';
     box.classList.remove('hidden');
     box.onclick = e => {
       const what = (e.target.closest('[data-coach]') || { dataset: {} }).dataset.coach;
