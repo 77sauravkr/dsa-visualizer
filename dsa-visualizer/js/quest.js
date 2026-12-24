@@ -99,6 +99,12 @@
         (rep.next ? ` <button class="linklike" data-level="${rep.next.id}">${esc(rep.next.title)}</button>` : '') + '</p>' +
         rep.rows.filter(r => r.solved || r.misses || r.hints).map(r => `<div class="rep"><span>${esc(r.name)}</span><span class="meter"><i style="width:${r.solved / r.total * 100}%"></i></span><small>${r.solved}/${r.total} · ${r.misses} ✗ · ${r.hints} hint</small></div>`).join('');
 
+    const habits = G.habits(state);
+    $('mistakes').innerHTML = !habits.length ? '<p class="hint">When a run fails, what went wrong is noted here, so you can see what you repeat.</p>'
+      : habits.slice(0, 4).map(h => `<div class="habit"><b>${esc(h.name)}</b><span class="habit-n">${h.count}×</span><small>${esc(h.tip)}</small>` +
+        (byId(h.last.id) ? `<button class="linklike" data-level="${esc(h.last.id)}">${esc(h.last.title)}</button>` : `<small>${esc(h.last.title)}</small>`) + '</div>').join('') +
+        '<button data-clearmistakes>Clear notebook</button>';
+
     // the last 12 weeks, one square a day, oldest first, ending on today
     const start = G.addDays(today, -(7 * 11 + new Date().getDay()));
     let cells = '';
@@ -324,6 +330,7 @@
   }
 
   document.addEventListener('click', e => {
+    if (e.target.closest('[data-clearmistakes]')) { if (window.confirm('Clear the mistake notebook?')) { state.mistakes = []; state.clearedAt = Date.now(); persist(); render(); } return; }
     if (e.target.closest('[data-openall]')) { state.open = !state.open; persist(); render(); return; }
     const b = e.target.closest('[data-level],[data-revise],[data-contest]'); if (!b) return;
     if (b.dataset.revise) openLevel(b.dataset.revise, 'revise');
@@ -358,7 +365,9 @@
     render(); if (state.contest) tick();
   }
 
-  window.DSAQuest = { current: () => level, onEdit, leaveLevel, showTab, guessed, openLevel, flush, reload };
+  function mistake(m) { if (G.mistake(state, m)) { persist(); render(); } }
+
+  window.DSAQuest = { mistake, current: () => level, onEdit, leaveLevel, showTab, guessed, openLevel, flush, reload };
   render();
   DSAStore.settings().then(s => {
     if (s.game) state = Object.assign(G.fresh(), s.game);

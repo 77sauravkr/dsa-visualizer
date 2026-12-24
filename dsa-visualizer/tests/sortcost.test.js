@@ -20,6 +20,9 @@ const CASES = [
   ['py', 'x.sort()', 'def f(a):\n    a.sort()\n    return a[0]']
 ];
 
+// the first C++ compile on a busy or cold machine can take minutes: pay that once, outside the checks
+test.before(() => exec.probe({ lang: 'cpp', code: CASES[0][2], entry: 'f', runs: [{ n: 8, args: gen(8) }] }), { timeout: 300000 });
+
 for (const [lang, name, code] of CASES) {
   test(`sort cost / ${lang} / ${name}`, { timeout: 120000 }, async () => {
     const r = await exec.probe({ lang, code, entry: 'f', runs: [64, 128, 256, 512, 1024].map(n => ({ n, args: gen(n) })) });

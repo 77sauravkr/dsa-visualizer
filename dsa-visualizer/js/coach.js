@@ -39,7 +39,7 @@
         .filter(([k, v]) => new RegExp('\\b' + k + '\\b').test(lines[line - 1] || '') && seen.every(x => x.vars[k] === v)).map(([k]) => k);
       tips.push(`Line ${line} keeps running and the program never finishes.`);
       tips.push(stuck.length ? `\`${stuck.join('`, `')}\` does not change there. Which line should move it forward?` : 'Check the condition that should end this loop or recursion: can it ever become false?');
-      return { title: 'It never stops', line, step: at, tips };
+      return { kind: 'endless', title: 'It never stops', line, step: at, tips };
     }
     if (/index|out of (range|bounds)|bounds/i.test(e.message)) {
       for (const [name, idx] of reads(src)) {
@@ -47,15 +47,17 @@
         if (n != null) tips.push(`\`${name}\` has ${n} item${n === 1 ? '' : 's'}, so valid positions are 0 to ${n - 1}. Here you read \`${name}[${idx}]\`.`);
       }
       tips.push(`At that moment: ${list(s.vars) || 'no numbers in scope'}.`, 'Check the loop limit (`<` or `<=`) and any `i + 1` or `i - 1`.');
-      return { title: 'You read past the end of a list', line: s.line, step: at, tips };
+      return { kind: 'range', title: 'You read past the end of a list', line: s.line, step: at, tips };
     }
-    if (/null|none|nullptr|segmentation/i.test(e.message)) tips.push('Something is empty (null / None) and the code used it anyway.', 'Before `.next`, `.left` or `.val`, check that the node exists.');
-    else if (/zero/i.test(e.message)) tips.push('A number was divided by zero.', 'Check the divisor before dividing.');
-    else if (/recursion|stack overflow|maximum.*depth/i.test(e.message)) tips.push('The function keeps calling itself.', 'What is the smallest input? Return for it before calling again.');
-    else if (/key/i.test(e.message)) tips.push('You asked a map for a key it does not have.', 'Check that the key exists first, or give a default.');
+    const kind = /null|none|nullptr|segmentation/i.test(e.message) ? 'null' : /zero/i.test(e.message) ? 'zero'
+      : /recursion|stack overflow|maximum.*depth/i.test(e.message) ? 'recursion' : /key/i.test(e.message) ? 'key' : 'crash';
+    if (kind === 'null') tips.push('Something is empty (null / None) and the code used it anyway.', 'Before `.next`, `.left` or `.val`, check that the node exists.');
+    else if (kind === 'zero') tips.push('A number was divided by zero.', 'Check the divisor before dividing.');
+    else if (kind === 'recursion') tips.push('The function keeps calling itself.', 'What is the smallest input? Return for it before calling again.');
+    else if (kind === 'key') tips.push('You asked a map for a key it does not have.', 'Check that the key exists first, or give a default.');
     else tips.push('Read the message, then look at the variables on the last step.');
     if (list(s.vars)) tips.push(`At that moment: ${list(s.vars)}.`);
-    return { title: e.message.split('\n')[0].slice(0, 120), line: s.line, step: at, tips };
+    return { kind, title: e.message.split('\n')[0].slice(0, 120), line: s.line, step: at, tips };
   }
 
   function wrong(run, lines, got, want) {
@@ -70,11 +72,13 @@
       break;
     }
     const empty = got === 0 || got === -1 || got === false || got === '' || got === null || got === undefined || (Array.isArray(got) && !got.length);
-    if (typeof got === 'number' && typeof want === 'number' && Math.abs(got - want) === 1) tips.push('You are off by exactly one. Check where counting starts, and `<` against `<=`.');
-    else if (Array.isArray(got) && Array.isArray(want) && got.length === want.length && words(got).sort().join() === words(want).sort().join()) tips.push('You have the right values in the wrong order.');
-    else if (Array.isArray(got) && Array.isArray(want) && got.length !== want.length) tips.push(`Your answer has ${got.length} item(s), it should have ${want.length}.`);
-    else if (typeof want === 'boolean') tips.push(`It should say ${want}. Find which check ${want ? 'rejected this input too early' : 'let this input through'}.`);
-    else if (empty) tips.push('You returned the starting value: the line that should change the answer never did its job.');
+    let kind = 'wrong';
+    const is = k => { kind = k; return true; };
+    if (typeof got === 'number' && typeof want === 'number' && Math.abs(got - want) === 1 && is('offbyone')) tips.push('You are off by exactly one. Check where counting starts, and `<` against `<=`.');
+    else if (Array.isArray(got) && Array.isArray(want) && got.length === want.length && words(got).sort().join() === words(want).sort().join() && is('order')) tips.push('You have the right values in the wrong order.');
+    else if (Array.isArray(got) && Array.isArray(want) && got.length !== want.length && is('length')) tips.push(`Your answer has ${got.length} item(s), it should have ${want.length}.`);
+    else if (typeof want === 'boolean' && is('boolean')) tips.push(`It should say ${want}. Find which check ${want ? 'rejected this input too early' : 'let this input through'}.`);
+    else if (empty && is('neverset')) tips.push('You returned the starting value: the line that should change the answer never did its job.');
 
     if (!run.result.truncated) {
       const ran = new Set(steps.map(x => x.line));
@@ -93,7 +97,7 @@
     }
     if (name) tips.push(`\`${name}\` got its final value at step ${step + 1}. Step through from just before it.`);
     else tips.push('Step through and stop at the first value that is not what you would write by hand.');
-    return { title: `Returned ${show(got)}, expected ${show(want)}`, line: (steps[step] || s).line, step, tips };
+    return { kind, title: `Returned ${show(got)}, expected ${show(want)}`, line: (steps[step] || s).line, step, tips };
   }
 
   /** null when there is nothing to report: the run finished and matched, or there is no expected answer. */
@@ -122,15 +126,23 @@
     const level = window.DSAQuest && window.DSAQuest.current(), box = $('coach');
     const contest = level && !$('levelInfo').querySelector('#hintBtn') && /Contest problem/.test($('levelInfo').textContent);
     const compare = level && !contest && window.DSARaceData.forLevel(level);
+    const small = !contest && window.DSAShrink && window.DSAShrink.oracle();
+    // the notebook: what went wrong, on which question
+    const q = level ? { id: level.id, title: level.title } : window.DSAApp.st.question;
+    const replay = window.DSAShrink && window.DSAShrink.replaying;
+    if (replay) window.DSAShrink.replaying = false;
+    if (q && window.DSAQuest && !replay) window.DSAQuest.mistake({ kind: d.kind, id: level ? level.id : '', title: q.title });
     box.innerHTML = `<div class="coach-h"><b>✖ ${esc(d.title)}</b><button data-coach="x" aria-label="Close">✕</button></div>` +
       `<ul>${d.tips.map(t => `<li>${rich(t)}</li>`).join('')}</ul><div class="coach-b">` +
       `<button class="primary" data-coach="jump">Show where (line ${d.line})</button>` +
       (level && !contest ? '<button data-coach="hint">Hint: how to solve it</button>' : '') +
+      (small ? '<button data-coach="shrink">Find a smaller failing input</button>' : '') +
       (compare ? `<button data-race="${compare}">Compare data structures</button>` : '') + '</div>';
     box.classList.remove('hidden');
     box.onclick = e => {
       const what = (e.target.closest('[data-coach]') || { dataset: {} }).dataset.coach;
       if (what === 'x') hide();
+      else if (what === 'shrink') window.DSAShrink.run(e.target.closest('[data-coach]'));
       else if (what === 'jump') {
         window.DSAApp.stop(); window.DSAApp.go(d.step); unmark();
         const row = document.querySelector(`#codeView .cl[data-l="${d.line}"]`);

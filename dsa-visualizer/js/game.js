@@ -13,7 +13,7 @@
     streak7: ['Unstoppable', '7 day streak'],
     oracle: ['Oracle', 'Guess 10 next steps in a row']
   };
-  const fresh = () => ({ xp: 0, done: {}, hinted: {}, streak: 0, lastDay: '', badges: [], combo: 0, mute: false, open: false, code: {}, codeAt: {}, days: {}, review: {}, contests: [], contest: null, more: {}, misses: {}, guessed: {} });
+  const fresh = () => ({ xp: 0, done: {}, hinted: {}, streak: 0, lastDay: '', badges: [], combo: 0, mute: false, open: false, code: {}, codeAt: {}, days: {}, review: {}, contests: [], contest: null, more: {}, misses: {}, guessed: {}, mistakes: [] });
   const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return day(new Date(y, m - 1, d + n)); };
   // revision: a solved level comes back after 3 days, again 4 days later, and a last time two weeks after that
@@ -74,6 +74,38 @@
     active(s, today);
     s.xp += xp + daily + revised;
     return { xp, daily, revised, stars: now, badges: addBadges(s, worlds) };
+  }
+
+  // ---------- the mistake notebook: what the failure coach found, newest first ----------
+  const MISTAKES = {
+    offbyone: ['Off by one', 'Before running, check the first and last turn of each loop by hand.'],
+    range: ['Reading past the end', 'Valid positions are 0 to size - 1. Look hard at every i + 1.'],
+    endless: ['Loops that never stop', 'For each loop, name the line that moves it towards the end.'],
+    neverset: ['Answer never updated', 'Trace the one line that changes the answer. When does it run?'],
+    order: ['Right values, wrong order', 'Read what order the question asks for before returning.'],
+    length: ['Too many or too few items', 'Check what you skip and what you add twice.'],
+    boolean: ['Wrong yes or no', 'Test one input that must pass and one that must fail.'],
+    null: ['Using something empty', 'Check for null / None before .next, .left or .val.'],
+    zero: ['Dividing by zero', 'Check the divisor first.'],
+    recursion: ['Recursion without an end', 'Write the smallest case first and return there.'],
+    key: ['Missing map key', 'Check the key exists, or give a default.'],
+    crash: ['Other crashes', 'Read the message, then the variables on the last step.'],
+    wrong: ['Wrong answer', 'Find the first step whose value differs from your hand run.']
+  };
+  // running the same broken code again within ten minutes is one mistake, not two
+  function mistake(s, m, now = Date.now()) {
+    if (!MISTAKES[m.kind]) return false;
+    s.mistakes = s.mistakes || [];
+    if (s.mistakes.some(x => x.kind === m.kind && x.title === m.title && now - x.at < 600000)) return false;
+    s.mistakes = [{ kind: m.kind, id: m.id || '', title: String(m.title).slice(0, 200), at: now }, ...s.mistakes].slice(0, 100);
+    return true;
+  }
+  // most repeated first, each with its latest question
+  function habits(s) {
+    const by = {};
+    for (const m of s.mistakes || []) if (MISTAKES[m.kind]) (by[m.kind] = by[m.kind] || []).push(m);
+    return Object.entries(by).map(([kind, list]) => ({ kind, name: MISTAKES[kind][0], tip: MISTAKES[kind][1], count: list.length, last: list.reduce((a, b) => (b.at > a.at ? b : a)) }))
+      .sort((a, b) => b.count - a.count || b.last.at - a.last.at);
   }
 
   // ---------- contest: three problems, thirty minutes, from an empty editor ----------
@@ -148,7 +180,7 @@
     return { xp, combo: s.combo, badges: addBadges(s, worlds) };
   }
 
-  const api = { challengeHash, challenge, guessTime, report, GUESS_XP, fresh, day, addDays, rank, streakNow, unlocked, solve, stars, guess, schedule, due, startContest, points, finishContest, CONTEST_MS, BASE, BADGES };
+  const api = { mistake, habits, MISTAKES, challengeHash, challenge, guessTime, report, GUESS_XP, fresh, day, addDays, rank, streakNow, unlocked, solve, stars, guess, schedule, due, startContest, points, finishContest, CONTEST_MS, BASE, BADGES };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.DSAGame = api;
 })(this);

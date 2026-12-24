@@ -132,6 +132,10 @@ See `PLAN.md` for the design.
 
 After a dry run that crashes, loops forever or returns the wrong answer, a panel says what went wrong, what to check, and jumps to the step. It is rule based (no AI, nothing sent anywhere) and needs an expected output to judge a wrong answer.
 
+**Find a smaller failing input** cuts pieces out of the test while your code still disagrees with a correct solution, so you can dry-run the smallest case by hand. Quest levels use the references in `js/refs.js`; with your own code, load a correct solution in the second tab.
+
+**Your common mistakes** (on the Quest tab) keeps count of what the coach finds: off by one, reading past the end, loops that never stop and so on. It is saved with your progress, so backups and sync carry it.
+
 ## Compare data structures
 
 Every level has a side-by-side comparison of approaches on the same input, including ones that give a wrong answer, with the step where the mistake happens.

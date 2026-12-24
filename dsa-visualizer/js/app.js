@@ -380,6 +380,8 @@
     finally { btn.disabled = false; btn.textContent = '▶ Visualize'; }
   }
   $('runBtn').onclick = visualize;
+  // the empty dry-run screen has its own run button (phones show one screen at a time)
+  $('placeholder').addEventListener('click', e => { if (e.target.closest('[data-run]') && !$('runBtn').disabled) visualize(); });
 
   function load(run) {
     if (window.DSAQuest) window.DSAQuest.showTab('t-run');

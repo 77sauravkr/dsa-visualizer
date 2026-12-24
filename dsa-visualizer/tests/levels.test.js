@@ -5,41 +5,7 @@ const { exec, deser } = require('./harness.js');
 const { WORLDS, ALL, starter } = require('../js/levels.js');
 const G = require('../js/game.js');
 
-const PY = {
-  ...require('./solutions-more.js'),
-  sumAll: 't=0\nfor x in nums: t+=x\nreturn t',
-  findMax: 'b=nums[0]\nfor x in nums:\n    if x>b: b=x\nreturn b',
-  twoSum: 'seen={}\nfor i,x in enumerate(nums):\n    if target-x in seen: return [seen[target-x], i]\n    seen[x]=i\nreturn []',
-  maxSubArray: 'best=cur=nums[0]\nfor x in nums[1:]:\n    cur=max(x,cur+x)\n    best=max(best,cur)\nreturn best',
-  reverse: 'out=[]\nfor c in s:\n    out.append(c)\nreturn "".join(out[::-1])',
-  isPalindrome: 'i,j=0,len(s)-1\nwhile i<j:\n    if s[i]!=s[j]: return False\n    i+=1\n    j-=1\nreturn True',
-  firstUnique: 'c={}\nfor ch in s: c[ch]=c.get(ch,0)+1\nfor i,ch in enumerate(s):\n    if c[ch]==1: return i\nreturn -1',
-  longestUnique: 'last={}\nleft=best=0\nfor i,ch in enumerate(s):\n    if ch in last and last[ch]>=left: left=last[ch]+1\n    last[ch]=i\n    best=max(best,i-left+1)\nreturn best',
-  search: 'l,r=0,len(nums)-1\nwhile l<=r:\n    m=(l+r)//2\n    if nums[m]==target: return m\n    if nums[m]<target: l=m+1\n    else: r=m-1\nreturn -1',
-  searchInsert: 'l,r=0,len(nums)\nwhile l<r:\n    m=(l+r)//2\n    if nums[m]<target: l=m+1\n    else: r=m\nreturn l',
-  countOf: 'def first(t):\n    l,r=0,len(nums)\n    while l<r:\n        m=(l+r)//2\n        if nums[m]<t: l=m+1\n        else: r=m\n    return l\nreturn first(target+1)-first(target)',
-  findMin: 'l,r=0,len(nums)-1\nwhile l<r:\n    m=(l+r)//2\n    if nums[m]>nums[r]: l=m+1\n    else: r=m\nreturn nums[l]',
-  isValid: 'st=[]\npair={")":"(","]":"[","}":"{"}\nfor c in s:\n    if c in pair:\n        if not st or st.pop()!=pair[c]: return False\n    else: st.append(c)\nreturn not st',
-  nextGreater: 'res=[-1]*len(nums)\nst=[]\nfor i,x in enumerate(nums):\n    while st and nums[st[-1]]<x:\n        res[st.pop()]=x\n    st.append(i)\nreturn res',
-  dailyTemperatures: 'res=[0]*len(nums)\nst=[]\nfor i,x in enumerate(nums):\n    while st and nums[st[-1]]<x:\n        j=st.pop()\n        res[j]=i-j\n    st.append(i)\nreturn res',
-  largestRectangle: 'st=[]\nbest=0\nfor i,h in enumerate(nums+[0]):\n    while st and nums[st[-1]]>=h:\n        top=nums[st.pop()]\n        width=i if not st else i-st[-1]-1\n        best=max(best,top*width)\n    st.append(i)\nreturn best',
-  climbStairs: 'a,b=1,1\nfor _ in range(n):\n    a,b=b,a+b\nreturn a',
-  rob: 'a=b=0\nfor x in nums:\n    a,b=b,max(b,a+x)\nreturn b',
-  coinChange: 'INF=10**9\nbest=[0]+[INF]*amount\nfor a in range(1,amount+1):\n    for c in coins:\n        if c<=a and best[a-c]+1<best[a]: best[a]=best[a-c]+1\nreturn -1 if best[amount]==INF else best[amount]',
-  lengthOfLIS: 't=[]\nfor x in nums:\n    l,r=0,len(t)\n    while l<r:\n        m=(l+r)//2\n        if t[m]<x: l=m+1\n        else: r=m\n    if l==len(t): t.append(x)\n    else: t[l]=x\nreturn len(t)',
-  listSum: 't=0\nwhile head:\n    t+=head.val\n    head=head.next\nreturn t',
-  reverseList: 'prev=None\nwhile head:\n    nxt=head.next\n    head.next=prev\n    prev=head\n    head=nxt\nreturn prev',
-  middleValue: 's=f=head\nwhile f and f.next:\n    s=s.next\n    f=f.next.next\nreturn s.val',
-  mergeLists: 'd=t=ListNode(0)\nwhile a and b:\n    if a.val<=b.val:\n        t.next=a\n        a=a.next\n    else:\n        t.next=b\n        b=b.next\n    t=t.next\nt.next=a or b\nreturn d.next',
-  maxDepth: 'def go(x):\n    if not x: return 0\n    return 1+max(go(x.left),go(x.right))\nreturn go(root)',
-  treeSum: 'def go(x):\n    if not x: return 0\n    return x.val+go(x.left)+go(x.right)\nreturn go(root)',
-  countLeaves: 'def go(x):\n    if not x: return 0\n    if not x.left and not x.right: return 1\n    return go(x.left)+go(x.right)\nreturn go(root)',
-  isValidBST: 'def go(x,lo,hi):\n    if not x: return True\n    if not lo<x.val<hi: return False\n    return go(x.left,lo,x.val) and go(x.right,x.val,hi)\nreturn go(root,-10**9,10**9)',
-  maxDegree: 'd=[0]*n\nfor u,v in edges:\n    d[u]+=1\n    d[v]+=1\nreturn max(d)',
-  hasPath: 'g=[[] for _ in range(n)]\nfor u,v in edges:\n    g[u].append(v)\n    g[v].append(u)\nseen={src}\nst=[src]\nwhile st:\n    u=st.pop()\n    for v in g[u]:\n        if v not in seen:\n            seen.add(v)\n            st.append(v)\nreturn dst in seen',
-  countComponents: 'g=[[] for _ in range(n)]\nfor u,v in edges:\n    g[u].append(v)\n    g[v].append(u)\nseen=set()\nc=0\nfor s in range(n):\n    if s in seen: continue\n    c+=1\n    seen.add(s)\n    st=[s]\n    while st:\n        for v in g[st.pop()]:\n            if v not in seen:\n                seen.add(v)\n                st.append(v)\nreturn c',
-  shortestPath: 'g=[[] for _ in range(n)]\nfor u,v in edges:\n    g[u].append(v)\n    g[v].append(u)\ndist={src:0}\nq=[src]\nfor u in q:\n    for v in g[u]:\n        if v not in dist:\n            dist[v]=dist[u]+1\n            q.append(v)\nreturn dist.get(dst,-1)'
-};
+const PY = require('../js/refs.js');
 const solution = l => starter(l, 'py').split('\n').slice(0, 2).join('\n') + '\n' + PY[l.fn].split('\n').map(x => '        ' + x).join('\n') + '\n';
 
 test('every level: reference solution is right and within budget', async () => {

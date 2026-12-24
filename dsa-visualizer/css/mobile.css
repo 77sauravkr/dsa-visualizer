@@ -1,6 +1,6 @@
 /* Phone layout: one screen at a time with a tab bar at the bottom. body[data-view] is set by js/mobile.js.
    Everything here is inside the media query, so the desktop layout is untouched. */
-.tabbar, .keys { display: none; }
+.tabbar, .keys, .ph-run { display: none; }
 
 @media (max-width: 760px) {
   html, body { height: 100%; }
@@ -60,6 +60,7 @@
   .ptabs > button { min-height: 38px; }
   .lvl { min-height: 44px; }
 
+  .ph-run { display: block; margin: 0 auto 14px; min-height: 44px; padding: 0 20px; }
   .tabbar { display: grid; grid-template-columns: repeat(4, 1fr); flex: none; border-top: 1px solid var(--border); background: var(--surface); padding-bottom: env(safe-area-inset-bottom); }
   .tabbar button { border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 8px 0 7px; font-size: 12px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .tabbar button i { font-style: normal; font-size: 18px; line-height: 1; }

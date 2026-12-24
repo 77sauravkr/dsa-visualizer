@@ -122,12 +122,15 @@ body.comparing .side, body.comparing .mid { display: none; }
 @media (max-width: 1150px) {
   body { overflow: auto; height: auto; }
   .bar { flex-wrap: wrap; }
-  .ide { grid-template-columns: 1fr 1fr; flex: none; }
-  .side { grid-column: 1 / -1; max-height: 340px; }
-  .mid, .stage-pane { height: 82vh; min-height: 560px; }
+  .ide { grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); flex: none; align-items: start; }
+  .side { grid-column: 1; grid-row: 1 / span 2; position: sticky; top: 8px; height: calc(100vh - 16px); }
+  .mid, .stage-pane { grid-column: 2; height: 82vh; min-height: 560px; }
+  body.comparing .stage-pane { grid-column: 1 / -1; }
 }
 @media (max-width: 760px) {
   .ide { grid-template-columns: 1fr; }
+  .side { grid-row: auto; position: static; }
+  .mid, .stage-pane { grid-column: 1; }
   .hud-bar, .hud-xp { display: none; }
 }
 
@@ -253,3 +256,9 @@ pre.hintbox { white-space: pre-wrap; }
 .race-why { border-radius: 8px; padding: 8px 10px; margin: 6px 0; background: var(--bad-soft); }
 .race-why button { margin-top: 6px; }
 .race-lane.atbad { box-shadow: inset 0 0 0 2px var(--bad); }
+
+/* the mistake notebook */
+.habit { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.habit small { grid-column: 1 / -1; color: var(--muted); }
+.habit .linklike { grid-column: 1 / -1; justify-self: start; text-align: left; }
+.habit-n { color: var(--bad); font-weight: 700; }

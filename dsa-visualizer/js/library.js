@@ -71,6 +71,8 @@
           ids: (Array.isArray(r.ids) ? r.ids : []).filter(x => typeof x === 'string' && key(x)).slice(0, 3), rival: Number.isFinite(r.rival) && r.rival >= 0 ? r.rival : null })),
         more: byKey(g.more, v => Math.min(3, num(v))), misses: byKey(g.misses, num), guessed: byKey(g.guessed, v => v === true),
         done: Object.fromEntries(Object.entries(obj(g.done)).filter(([k]) => key(k)).map(([k, v]) => [k, flags(obj(v))])),
+        clearedAt: num(g.clearedAt),
+        mistakes: list(g.mistakes).slice(0, 100).map(m => ({ kind: str(m.kind, 20), id: key(m.id) ? m.id : '', title: str(m.title, 200), at: num(m.at) })).filter(m => m.kind && m.title),
         hinted: Object.fromEntries(Object.entries(obj(g.hinted)).filter(([k, v]) => key(k) && v === true)),
         badges: (Array.isArray(g.badges) ? g.badges : []).filter(x => typeof x === 'string' && key(x)),
         code: Object.fromEntries(Object.entries(obj(g.code)).filter(([k]) => key(k)).map(([k, v]) => [k, Object.fromEntries(LANGS.map(l => [l, str(obj(v)[l])]).filter(x => x[1]))]))
@@ -122,7 +124,11 @@
     for (const [k, v] of Object.entries(b.days || {})) days[k] = Math.max(days[k] || 0, v);
     const contests = [...new Map([...(b.contests || []), ...(a.contests || [])].map(r => [r.at, r])).values()].sort((x, y) => y.at - x.at).slice(0, 20);
     const most = (x = {}, y = {}) => { const out = Object.assign({}, x); for (const [k, v] of Object.entries(y)) out[k] = Math.max(out[k] || 0, v); return out; };
+    // both devices' notes, minus what was cleared on either since
+    const clearedAt = Math.max(a.clearedAt || 0, b.clearedAt || 0);
+    const mistakes = [...new Map([...(a.mistakes || []), ...b.mistakes].map(m => [m.at + m.kind, m])).values()].filter(m => m.at > clearedAt).sort((x, y) => y.at - x.at).slice(0, 100);
     const game = Object.assign({}, a, {
+      mistakes, clearedAt,
       open: !!(a.open || b.open),
       more: most(a.more, b.more), misses: most(a.misses, b.misses), guessed: Object.assign({}, b.guessed, a.guessed),
       xp: Math.max(a.xp || 0, b.xp, xpFloor ? xpFloor(done) : 0), streak: newer.streak || 0, lastDay: newer.lastDay || '', combo: Math.max(a.combo || 0, b.combo),

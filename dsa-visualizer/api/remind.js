@@ -44,7 +44,11 @@ function createHandler(store, env = process.env, post = fetch) {
     const send = (status, body) => { res.statusCode = status; res.setHeader('content-type', 'application/json'); res.setHeader('cache-control', 'no-store'); res.end(JSON.stringify(body)); };
     try {
       const db = store(), pub = env.VAPID_PUBLIC_KEY, priv = env.VAPID_PRIVATE_KEY;
-      if (!db || !pub || !priv) return send(503, { error: 'Reminders are not set up on the server yet.' });
+      if (!db || !pub || !priv) {
+        // the page asks on every load whether reminders exist: "not yet" is an answer, not a failure
+        if (req.method === 'GET' && !req.headers.authorization) return send(200, { key: null });
+        return send(503, { error: 'Reminders are not set up on the server yet.' });
+      }
       if (req.method === 'GET' && req.headers.authorization) {          // the daily cron
         if (!env.CRON_SECRET || req.headers.authorization !== `Bearer ${env.CRON_SECRET}`) return send(401, { error: 'No.' });
         const due = (await db.all()).filter(r => r.last !== dayIn(r.tz, new Date()));

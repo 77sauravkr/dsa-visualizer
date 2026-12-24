@@ -34,3 +34,23 @@ test('an endless loop points at the variable that does not move', () => {
   assert.strictEqual(d.line, 2);
   assert.ok(d.tips.some(t => /`l`, `r` does not change/.test(t)), d.tips.join('\n'));
 });
+
+test('the notebook counts repeats, but not the same run twice', () => {
+  const G = require('../js/game.js'), s = G.fresh();
+  const m = { kind: 'offbyone', id: 'sum', title: 'Count the Coins' };
+  assert.ok(G.mistake(s, m, 1e6));
+  assert.ok(!G.mistake(s, m, 1e6 + 1000));
+  assert.ok(G.mistake(s, m, 1e6 + 700000));
+  assert.ok(G.mistake(s, { kind: 'range', id: 'max', title: 'Find the Chief' }, 2e6));
+  assert.ok(!G.mistake(s, { kind: 'nonsense', title: 'x' }, 3e6));
+  assert.deepStrictEqual(G.habits(s).map(h => [h.kind, h.count]), [['offbyone', 2], ['range', 1]]);
+});
+
+test('backups carry the notebook, and clearing it stays cleared', () => {
+  const L = require('../js/library.js');
+  const note = at => ({ kind: 'zero', id: 'sum', title: 'x', at });
+  const file = JSON.stringify(L.build({ game: { mistakes: [note(5), note(50)] } }));
+  const mine = { game: { mistakes: [note(70)], clearedAt: 10 }, saved: [], questions: [], solutions: [] };
+  const out = L.merge(mine, L.parse(file));
+  assert.deepStrictEqual(out.game.mistakes.map(m => m.at), [70, 50]);
+});
