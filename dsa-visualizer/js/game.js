@@ -13,7 +13,7 @@
     streak7: ['Unstoppable', '7 day streak'],
     oracle: ['Oracle', 'Guess 10 next steps in a row']
   };
-  const fresh = () => ({ xp: 0, done: {}, hinted: {}, streak: 0, lastDay: '', badges: [], combo: 0, mute: false, open: false, code: {}, codeAt: {}, days: {}, review: {}, contests: [], contest: null, more: {}, misses: {}, guessed: {}, mistakes: [] });
+  const fresh = () => ({ xp: 0, done: {}, hinted: {}, streak: 0, lastDay: '', badges: [], combo: 0, mute: false, open: false, code: {}, codeAt: {}, days: {}, review: {}, contests: [], contest: null, more: {}, misses: {}, guessed: {}, mistakes: [], cases: [] });
   const day = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const addDays = (s, n) => { const [y, m, d] = s.split('-').map(Number); return day(new Date(y, m - 1, d + n)); };
   // revision: a solved level comes back after 3 days, again 4 days later, and a last time two weeks after that

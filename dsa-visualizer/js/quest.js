@@ -56,6 +56,7 @@
     $('daily').innerHTML = done ? `<b>Daily quest complete ✓</b><br>Streak: ${streak} day${streak === 1 ? '' : 's'}. Come back tomorrow to keep it.`
       : `<b>Daily quest: solve 1 level</b> (+30 XP)<br>${next ? `Next up: <button class="linklike" data-level="${next.id}">${esc(next.title)}</button>` : 'Replay any level for missing stars.'}`;
     renderExtras(today);
+    if (window.DSACases) window.DSACases.render();
     $('map').innerHTML = `<div class="openall"><span>${ALL.filter(l => state.done[l.id]).length} / ${ALL.length} levels solved</span><button data-openall aria-pressed="${!!state.open}">${state.open ? '🔒 Unlock in order' : '🔓 Open all levels'}</button></div>` + WORLDS.map((w, wi) => {
       const got = w.levels.reduce((a, l) => a + G.stars(state.done[l.id]), 0);
       return `<div class="world"><div class="world-h">${wi + 1}. ${esc(w.name)}<span>${got} / ${w.levels.length * 3} ★</span></div>` + w.levels.map(l => {
@@ -220,12 +221,46 @@
   }
 
   // ---------- run all tests / submit ----------
-  // every test as { args: literal strings or raw values, expected, text }
-  function cases() {
-    if (level) return level.tests.map(([args, expected]) => ({ args, expected, shown: args.map(v => JSON.stringify(v)).join('\n') }));
-    const ex = App.examples();
-    if (ex.length) return ex.map(e => ({ text: e.stdin != null ? e.stdin : e.args.join('\n'), expected: e.expected }));
-    return [{ text: $('args').value, expected: $('expected').value.trim() }];
+  // the tests that came with the question, as text for the input box
+  function builtIn() {
+    if (level) return level.tests.map(([args, want]) => ({ input: args.map(v => JSON.stringify(v)).join('\n'), expected: JSON.stringify(want) }));
+    return App.examples().map(e => ({ input: e.stdin != null ? e.stdin : e.args.join('\n'), expected: e.expected || '' }));
+  }
+  // every test to run: { args: raw values } or { text: as typed }, expected. Your own cases carry `mine` (their id).
+  function cases(submit) {
+    const mine = submit ? [] : window.DSACases.mine().map(c => ({ text: c.input, expected: c.expected, mine: c.id }));
+    if (level) return level.tests.map(([args, expected]) => ({ args, expected, shown: args.map(v => JSON.stringify(v)).join('\n') })).concat(mine);
+    const built = builtIn();
+    if (built.length) return built.map(e => ({ text: e.input, expected: e.expected })).concat(mine);
+    // a question without tests: what is in the box counts, unless it is one of yours already
+    const text = $('args').value;
+    return (mine.some(c => c.text === text) ? [] : [{ text, expected: $('expected').value.trim() }]).concat(mine);
+  }
+
+  // one of your own cases. Whatever is wrong with it becomes its result: it never stops the other tests.
+  async function runMine(c, { lv, as, lang, code, entry }) {
+    const row = { mine: c.mine, shown: c.text, expected: c.expected, known: !!c.expected, ok: false, got: '' };
+    try {
+      let args = App.argsFor(c.text, entry, lang);
+      if (lv) {
+        args = args.map((v, i) => (typeof v === 'number' && (lv.params[i] || [])[1] === 'str' ? String(v) : v));
+        const bad = window.DSACases.problem(lv, args);
+        if (bad) return Object.assign(row, { got: bad, invalid: true });
+      }
+      const r = await DSAHelper.run({ lang, code, entry, args, mode: 'count' });
+      if (r.compileError) throw new Error(r.compileError.message);
+      row.got = r.error ? r.error.message : JSON.stringify(App.deser(r.result));
+      const ref = lv && as !== 'contest' && window.DSAShrink.oracle();
+      if (ref) {
+        // the level's correct solution fills in a missing answer, and checks the one you typed
+        const good = await DSAHelper.run({ lang: ref.lang, code: ref.code, entry: ref.entry, args, mode: 'count' }).catch(() => null);
+        const right = good && !good.error && !good.compileError ? JSON.stringify(App.deser(good.result)) : null;
+        if (right != null && !c.expected) { row.expected = right; row.known = true; row.worked = true; }
+        else if (right != null && !App.matches(good.result, c.expected)) row.doubt = right;
+      }
+      row.ok = !r.error && (!row.expected || (row.worked ? row.got === row.expected : App.matches(r.result, row.expected)));
+    } catch (e) { row.got = e.message; row.invalid = true; }
+    return row;
   }
 
   async function runTests(submit) {
@@ -240,10 +275,12 @@
       await App.refreshEntry();
       const code = sol.codes[lang] || '', entry = lv ? lv.fn : sol.entry[lang];
       if (!entry) throw new Error('No function found in your code.');
-      const list = cases();
+      const list = cases(submit);
       for (let i = 0; i < list.length; i++) {
         out.innerHTML = `<p class="hint">Running test ${i + 1} of ${list.length}…</p>`;
-        const c = list[i], args = c.args || App.argsFor(c.text, entry, lang);
+        const c = list[i];
+        if (c.mine) { rows.push(await runMine(c, { lv, as, lang, code, entry })); continue; }
+        const args = c.args || App.argsFor(c.text, entry, lang);
         const r = await DSAHelper.run({ lang, code, entry, args, mode: 'count' });
         if (r.compileError) throw new Error('Compile error: ' + r.compileError.message);
         const want = lv ? c.expected : String(c.expected || '');
@@ -262,9 +299,10 @@
       if (submit && lv && !all) { state.misses[lv.id] = (state.misses[lv.id] || 0) + 1; persist(); render(); }
       // keep it. A failure to save must not hide the result, only say so.
       const q = lv ? { id: 'level:' + lv.id, title: lv.title, difficulty: lv.diff, statement: lv.story } : App.st.question || { id: 'custom:' + entry, title: entry };
-      const known = rows.every(r => r.known);
+      // your own cases never decide whether a solution counts as accepted, unless there is nothing else
+      const official = rows.some(r => !r.mine) ? rows.filter(r => !r.mine) : rows, known = official.every(r => r.known), right = official.every(r => r.ok);
       DSALibrary.record(q, { lang, code, input: lv ? list[0].shown : $('args').value, expected: lv ? JSON.stringify(list[0].expected) : $('expected').value,
-        accepted: all && known && (submit || !lv || passed === lv.tests.length), passed, total: rows.length, steps })
+        accepted: right && known, passed: official.filter(r => r.ok).length, total: official.length, steps })
         .then(() => { if (window.DSASync) window.DSASync.soon(); })
         .catch(() => App.toast('Could not save this solution: browser storage may be full.'));
       if (!submit) beep(all ? SOUND.good : SOUND.bad);
@@ -281,12 +319,15 @@
     const out = $('t-result'), all = passed === rows.length, known = rows.some(r => r.known);
     out.innerHTML = `<p class="verdict-h ${all ? 'ok' : 'bad'}">${all ? (known ? 'Accepted' : 'Ran fine (no expected output to compare)') : 'Wrong answer'} · ${passed}/${rows.length}</p>` +
       (speed ? `<p class="${speed.fast ? 'okline' : 'warn'}">Large input: ${speed.fast ? `${speed.steps.toLocaleString()} steps, within the budget of ${speed.budget.toLocaleString()} ✓` : `over the budget of ${speed.budget.toLocaleString()} steps. Find a faster idea for the second star.`}</p>` : '') +
-      rows.map((r, i) => `<button class="case-row ${r.ok ? 'ok' : 'bad'}" data-case="${i}"><b>${r.ok ? '✓' : '✗'} Case ${i + 1}</b><span>${esc(r.shown.replace(/\n/g, ', ').slice(0, 80))} → ${esc(String(r.got).slice(0, 60))}${r.ok || !r.expected ? '' : ' (expected ' + esc(r.expected) + ')'}</span></button>`).join('') +
-      '<p class="hint">Click a case to load it and watch it run.</p>';
+      rows.map((r, i) => `<button class="case-row ${r.ok ? 'ok' : 'bad'}" data-case="${i}"><b>${r.ok ? '✓' : '✗'} ${r.mine ? 'Mine ' + (rows.slice(0, i + 1).filter(x => x.mine).length) : 'Case ' + (i + 1)}</b><span>${esc(r.shown.replace(/\n/g, ', ').slice(0, 80))} → ${r.invalid ? 'could not run' : esc(String(r.got).slice(0, 60))}${r.ok || r.invalid || !r.expected ? '' : ' (expected ' + esc(r.expected) + ')'}</span></button>` + (r.doubt ? `<p class="case-note">You expect ${esc(r.expected)} here, but the correct solution returns ${esc(r.doubt)}. Check your expected answer.</p>` : '') +
+        (r.invalid ? `<p class="case-note">${esc(r.got)}</p>` : '')).join('') +
+      '<p class="hint">Click a case to load it and watch it run. <button class="linklike" data-addcase>Add your own test case</button></p>';
     out.querySelectorAll('[data-case]').forEach(b => {
       b.onclick = () => {
         const r = rows[+b.dataset.case];
-        $('args').value = r.shown; $('expected').value = r.expected;
+        if (r.mine) window.DSACases.pick(r.mine, r.worked ? r.expected : null);
+        else { $('args').value = r.shown; $('expected').value = r.expected; }
+        if (r.invalid) { showTab('t-case'); return; }
         showTab('t-run'); $('runBtn').click();
       };
     });
@@ -361,13 +402,16 @@
       const before = (mem.code[level.id] || {})[lang], now = (state.code[level.id] || {})[lang];
       if (now && now !== before && $('editor').value === (before || starter(level, lang))) { $('editor').value = now; App.setCode(lang, now); }
     }
+    const kept = window.DSACases.merge(mem.cases, state.cases);         // a case typed while the sync ran stays too
+    if (JSON.stringify(kept) !== JSON.stringify(state.cases)) typed = true;
+    state.cases = kept;
     if (typed) persist();
     render(); if (state.contest) tick();
   }
 
   function mistake(m) { if (G.mistake(state, m)) { persist(); render(); } }
 
-  window.DSAQuest = { mistake, current: () => level, onEdit, leaveLevel, showTab, guessed, openLevel, flush, reload };
+  window.DSAQuest = { cases: () => state.cases, setCases: list => { state.cases = list; persist(); }, builtIn, contest: () => mode === 'contest', mistake, current: () => level, onEdit, leaveLevel, showTab, guessed, openLevel, flush, reload };
   render();
   DSAStore.settings().then(s => {
     if (s.game) state = Object.assign(G.fresh(), s.game);

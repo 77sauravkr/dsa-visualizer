@@ -4,6 +4,7 @@
 (function (root) {
   'use strict';
   const FORMAT = 'dsa-quest-backup', VERSION = 1, LANGS = ['cpp', 'java', 'py'];
+  const Cases = typeof module !== 'undefined' && module.exports ? require('./cases.js') : root.DSACases;
 
   function hash(text) {                                   // cyrb53: short, stable ids from content (not for security)
     let a = 0xdeadbeef, b = 0x41c6ce57;
@@ -71,6 +72,7 @@
           ids: (Array.isArray(r.ids) ? r.ids : []).filter(x => typeof x === 'string' && key(x)).slice(0, 3), rival: Number.isFinite(r.rival) && r.rival >= 0 ? r.rival : null })),
         more: byKey(g.more, v => Math.min(3, num(v))), misses: byKey(g.misses, num), guessed: byKey(g.guessed, v => v === true),
         done: Object.fromEntries(Object.entries(obj(g.done)).filter(([k]) => key(k)).map(([k, v]) => [k, flags(obj(v))])),
+        cases: list(g.cases).slice(0, Cases.TOTAL).map(c => ({ id: key(c.id) ? c.id : '', q: str(c.q, 400), input: str(c.input, 20000), expected: str(c.expected, 20000), gone: c.gone === true, made: num(c.made), at: num(c.at) })).filter(c => c.id && c.q),
         clearedAt: num(g.clearedAt),
         mistakes: list(g.mistakes).slice(0, 100).map(m => ({ kind: str(m.kind, 20), id: key(m.id) ? m.id : '', title: str(m.title, 200), at: num(m.at) })).filter(m => m.kind && m.title),
         hinted: Object.fromEntries(Object.entries(obj(g.hinted)).filter(([k, v]) => key(k) && v === true)),
@@ -128,7 +130,7 @@
     const clearedAt = Math.max(a.clearedAt || 0, b.clearedAt || 0);
     const mistakes = [...new Map([...(a.mistakes || []), ...b.mistakes].map(m => [m.at + m.kind, m])).values()].filter(m => m.at > clearedAt).sort((x, y) => y.at - x.at).slice(0, 100);
     const game = Object.assign({}, a, {
-      mistakes, clearedAt,
+      mistakes, clearedAt, cases: Cases.merge(a.cases, b.cases, sync, now),
       open: !!(a.open || b.open),
       more: most(a.more, b.more), misses: most(a.misses, b.misses), guessed: Object.assign({}, b.guessed, a.guessed),
       xp: Math.max(a.xp || 0, b.xp, xpFloor ? xpFloor(done) : 0), streak: newer.streak || 0, lastDay: newer.lastDay || '', combo: Math.max(a.combo || 0, b.combo),

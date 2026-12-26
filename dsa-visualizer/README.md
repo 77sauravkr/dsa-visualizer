@@ -128,6 +128,10 @@ recursion/backtracking, stacks and sliding window, greedy, bits and math, DP, gr
 
 See `PLAN.md` for the design.
 
+## Your own test cases
+
+**+ Add test case** above the input box keeps a case for the question you are on, up to 20 each. **Run tests** runs yours after the built-in ones. On a quest level you can leave the expected answer empty: the level's correct solution works it out, and also tells you when the answer you typed looks wrong. Submit and stars use only the built-in tests, and in a contest no answer is worked out. Your cases are saved with your progress, so backups and sync carry them.
+
 ## When your code fails
 
 After a dry run that crashes, loops forever or returns the wrong answer, a panel says what went wrong, what to check, and jumps to the step. It is rule based (no AI, nothing sent anywhere) and needs an expected output to judge a wrong answer.

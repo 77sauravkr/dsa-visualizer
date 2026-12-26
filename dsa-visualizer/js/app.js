@@ -91,6 +91,7 @@
     const sel = $('entrySel');
     sel.innerHTML = fns.map(f => `<option>${esc(f)}</option>`).join('') || '<option value="">—</option>';
     sel.value = sol.entry[lang] || '';
+    if (window.DSACases && window.DSACases.render) window.DSACases.render();
     const prog = sol.entry[lang] === 'main' && isProgram(sol, lang);
     $('argsHint').innerHTML = prog ? 'your program reads this as keyboard input (cin / Scanner), exactly as typed' : 'paste it any way: <code>nums = [2,7,11,15], target = 9</code> or one value per line';
     return msg;

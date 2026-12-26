@@ -262,3 +262,13 @@ pre.hintbox { white-space: pre-wrap; }
 .habit small { grid-column: 1 / -1; color: var(--muted); }
 .habit .linklike { grid-column: 1 / -1; justify-self: start; text-align: left; }
 .habit-n { color: var(--bad); font-weight: 700; }
+
+/* test cases: the built-in ones and your own, above the input box */
+.caselist { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.caselist button { padding: 5px 11px; font-size: 13px; min-height: 32px; }
+.caselist > button.on, .caselist .mine.on { background: var(--surface-3); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+.caselist .mine { display: inline-flex; border-radius: 8px; background: var(--surface-2); }
+.caselist .mine button { border: 0; background: transparent; }
+.caselist .mine .x { padding: 5px 9px; color: var(--muted); border-left: 1px solid var(--border); border-radius: 0; }
+.caselist .add { color: var(--accent); }
+.case-note { margin: 0 0 8px 8px; font-size: 12px; color: var(--muted); }
